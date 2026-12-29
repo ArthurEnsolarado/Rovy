@@ -1,0 +1,124 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline' https://www.youtube.com; frame-src https://www.youtube-nocookie.com https://www.youtube.com; media-src https: http:; img-src https://arquivo.rovy.example https://i.ytimg.com">
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden }
+  #c, video, img { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); border: 0; pointer-events: none }
+  #c { overflow: hidden }
+  /* mais alto que o vídeo: título e marca do player caem nas faixas de fora, que ficam cortadas */
+  iframe { position: absolute; left: 0; top: -200px; width: 100%; height: calc(100% + 400px); border: 0 }
+  #cartaz { transition: opacity .5s }
+</style>
+<body>
+<script>
+  const diz = (k, v) => chrome.webview.postMessage([k, String(v ?? '')]);
+  let c = { volume: 0, velocidade: 1, parado: false, encaixe: 'encher' }, yt, v, img, cartaz, pronto = false;
+
+  function cabe() {
+    const W = innerWidth, H = innerHeight, b = document.getElementById('c');
+    if (b) {
+      // o vídeo é sempre 16:9; para encher, a caixa dele passa da tela
+      const k = (c.encaixe === 'encher' ? Math.max : Math.min)(W / 16, H / 9);
+      b.style.width = Math.ceil(16 * k) + 'px';
+      b.style.height = Math.ceil(9 * k) + 'px';
+      const e = c.encaixe === 'esticar' ? ` scale(${W / 16 / k}, ${H / 9 / k})` : '';
+      b.style.transform = 'translate(-50%, -50%)' + e;
+    }
+    for (const m of [v, img, cartaz]) if (m) {
+      m.style.width = '100%'; m.style.height = '100%';
+      m.style.objectFit = { encher: 'cover', inteiro: 'contain', esticar: 'fill' }[c.encaixe];
+    }
+  }
+  function ajusta() {
+    cabe();
+    if (v) {
+      v.volume = c.volume ** 2; v.muted = !c.volume; v.playbackRate = c.velocidade;
+      c.parado ? v.pause() : v.play().catch(() => {});
+    }
+    if (yt && pronto) {
+      c.volume ? (yt.unMute(), yt.setVolume(c.volume * 100)) : yt.mute();
+      yt.setPlaybackRate(c.velocidade);
+      c.parado ? yt.pauseVideo() : yt.playVideo();
+    }
+  }
+  // dois monitores são dois players: o segundo acompanha a hora do primeiro
+  function segue(t) {
+    if (yt && pronto) return yt.getIframe().contentWindow.postMessage({ rovy: 'segue', t, vel: c.velocidade }, '*');
+    if (!v || v.paused || !(v.duration > 1)) return;
+    let f = t - v.currentTime;
+    if (Math.abs(f) > v.duration / 2) f -= Math.sign(f) * v.duration;
+    if (Math.abs(f) > 2) v.currentTime = t;
+    else v.playbackRate = c.velocidade * (Math.abs(f) > .06 ? 1 + Math.max(-.2, Math.min(.2, f * .5)) : 1);
+  }
+  function youtube(d) {
+    let vivo = false;
+    window.onYouTubeIframeAPIReady = () => {
+      const o = { autoplay: 1, controls: 0, disablekb: 1, fs: 0, iv_load_policy: 3, rel: 0, playsinline: 1,
+        mute: 1, start: d.inicio, origin: location.origin };
+      if (d.lista) { o.listType = 'playlist'; o.list = d.lista; o.loop = 1 }
+      yt = new YT.Player('p', {
+        host: 'https://www.youtube-nocookie.com', videoId: d.id || 'videoseries', playerVars: o,
+        events: {
+          onReady() { pronto = true; ajusta() },
+          onError(e) { diz('erro', e.data) },
+          onStateChange(e) {
+            if (e.data === 1) {
+              if (!vivo) {
+                vivo = true;
+                diz('nome', yt.getVideoData().title);
+                diz('pronto');
+                setTimeout(() => cartaz && (cartaz.style.opacity = 0), 250);
+              }
+              setTimeout(() => diz('andando'), 350);
+            }
+            if (e.data === 0 && !d.lista) { yt.seekTo(0, true); yt.playVideo() }
+          },
+        },
+      });
+      cabe();
+    };
+    // quem volta ao começo, sem emenda, é `so_player.js`, de dentro do player
+    addEventListener('message', e => {
+      if (e.data?.rovy === 'hora' && /\.youtube(-nocookie)?\.com$/.test(e.origin)) diz('hora', e.data.t);
+    });
+    const s = document.createElement('script');
+    s.src = 'https://www.youtube.com/iframe_api';
+    s.onerror = () => diz('erro', 'rede');
+    document.head.append(s);
+  }
+  chrome.webview.addEventListener('message', ({ data: d }) => {
+    if (d.acao === 'ajusta') { Object.assign(c, d); return ajusta() }
+    if (d.acao === 'segue') return segue(d.t);
+    c.encaixe = d.encaixe;
+    if (d.tipo === 'youtube') {
+      const caixa = Object.assign(document.createElement('div'), { id: 'c' });
+      caixa.append(Object.assign(document.createElement('div'), { id: 'p' }));
+      document.body.append(caixa);
+      if (d.id) {
+        // a capa do vídeo segura o lugar até ele andar
+        const url = t => `https://i.ytimg.com/vi/${d.id}/${t}.jpg`;
+        cartaz = Object.assign(new Image(), { id: 'cartaz', src: url('maxresdefault') });
+        cartaz.onerror = () => { cartaz.onerror = null; cartaz.src = url('hqdefault') };
+        cartaz.onload = () => { cabe(); diz('cartaz') };
+        document.body.append(cartaz);
+      }
+      return youtube(d);
+    }
+    if (d.tipo === 'video') {
+      v = Object.assign(document.createElement('video'), { loop: true, muted: true, autoplay: true, src: d.url });
+      setInterval(() => v.paused || diz('hora', v.currentTime), 500);
+      v.onplaying = () => { diz('pronto'); diz('andando') };
+      v.onerror = () => diz('erro', 'video');
+      document.body.append(v);
+    } else {
+      img = Object.assign(new Image(), { src: d.url });
+      img.onload = () => diz('pronto');
+      img.onerror = () => diz('erro', 'imagem');
+      document.body.append(img);
+    }
+    cabe();
+  });
+  addEventListener('resize', cabe);
+  diz('abriu');
+</script>

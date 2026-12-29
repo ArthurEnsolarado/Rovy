@@ -1,0 +1,3 @@
+[target.x86_64-pc-windows-msvc]
+# Desvio de execução para endereço forjado encerra o programa; e nada de DLL do Visual C++.
+rustflags = ["-Ccontrol-flow-guard", "-Ctarget-feature=+crt-static"]
