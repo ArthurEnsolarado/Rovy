@@ -13,7 +13,11 @@ As imagens são desenhadas pelo próprio programa, com dados de exemplo.
 
 ## Usar
 
-Precisa do Windows 11 e do [Rust](https://rustup.rs). YouTube e sites como papel de parede usam o WebView2, que já vem no Windows 11.
+Precisa do Windows 11. Baixe o zip em [Releases](https://github.com/ArthurEnsolarado/Rovy/releases), extraia e abra o
+`rovy.exe`. Ele não tem assinatura digital, então o Windows pode avisar que não o reconhece. Para sair, use **Fechar Rovy** nas
+configurações: a barra do Windows volta. YouTube e sites como papel de parede usam o WebView2, que já vem no Windows 11.
+
+Para compilar, com o [Rust](https://rustup.rs) instalado:
 
 ```powershell
 cargo build --release
@@ -144,3 +148,7 @@ Isto não protege contra um programa malicioso que já roda com a sua conta: ele
 | `papel.rs`, `art.rs` | galeria, downloads, onda e papéis dos temas |
 | `vivo.rs`, `vivo/` | papéis animados, num processo separado |
 | `guarda.rs`, `ataque.rs` | proteções e os ataques que as testam |
+
+## Licença
+
+[MIT](LICENSE).

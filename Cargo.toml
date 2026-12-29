@@ -2,6 +2,8 @@
 name = "rovy"
 version = "0.1.0"
 edition = "2024"
+license = "MIT"
+repository = "https://github.com/ArthurEnsolarado/Rovy"
 description = "Barra, busca e Alt+Tab novos para o Windows 11, nas cores do papel de parede"
 
 [dependencies]
