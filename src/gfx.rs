@@ -618,6 +618,27 @@ impl Gfx {
 
     // ------------------------------------------------------------ texto
 
+    /// A família pedida ou, no Windows 10, a que ele tem no lugar: os ícones usam os mesmos códigos.
+    fn familia(&self, name: &'static str) -> &'static str {
+        let old = match name {
+            "Segoe Fluent Icons" => "Segoe MDL2 Assets",
+            "Segoe UI Variable Display" | "Segoe UI Variable Text" => "Segoe UI",
+            "Cascadia Mono" => "Consolas",
+            _ => return name,
+        };
+        if cfg!(debug_assertions) && std::env::var_os("ROVY_WIN10").is_some() {
+            return old; // só para testes: desenha como lá
+        }
+        let has = || unsafe {
+            let mut all = None;
+            self.dw.GetSystemFontCollection(&mut all, false)?;
+            let (mut at, mut yes) = (0, false.into());
+            all.ok_or(E_FAIL)?.FindFamilyName(&HSTRING::from(name), &mut at, &mut yes)?;
+            Ok::<_, Error>(yes.as_bool())
+        };
+        if has().unwrap_or(true) { name } else { old }
+    }
+
     fn format(&self, s: Sty) -> Result<IDWriteTextFormat> {
         let look = self.look.get();
         let key = (look, s.f, (s.s * 10.0) as u32, s.w);
@@ -634,7 +655,7 @@ impl Gfx {
         };
         unsafe {
             let f = self.dw.CreateTextFormat(
-                &HSTRING::from(name),
+                &HSTRING::from(self.familia(name)),
                 None,
                 DWRITE_FONT_WEIGHT(weight),
                 DWRITE_FONT_STYLE_NORMAL,

@@ -13,7 +13,7 @@ As imagens são desenhadas pelo próprio programa, com dados de exemplo.
 
 ## Usar
 
-Precisa do Windows 11. Baixe o zip em [Releases](https://github.com/ArthurEnsolarado/Rovy/releases), extraia e abra o
+Feito para o Windows 11. No Windows 10 os ícones e as fontes já se adaptam, mas o resto ainda não foi testado lá. Baixe o zip em [Releases](https://github.com/ArthurEnsolarado/Rovy/releases), extraia e abra o
 `rovy.exe`. Ele não tem assinatura digital, então o Windows pode avisar que não o reconhece. Para sair, use **Fechar Rovy** nas
 configurações: a barra do Windows volta. YouTube e sites como papel de parede usam o WebView2, que já vem no Windows 11.
 
