@@ -584,6 +584,7 @@ O Spotify recusou o login. Confira o Client ID e o endereço de volta.	Spotify r
 Sem conexão com o Spotify	Sin conexión con Spotify
 O Spotify mandou uma resposta estranha	Spotify envió una respuesta extraña
 O acesso ao Spotify venceu. Entre de novo.	El acceso a Spotify venció. Vuelve a entrar.
+O Spotify está instável agora (erro {})	Spotify tiene problemas ahora (error {})
 O Spotify respondeu {}	Spotify respondió {}
 Muitos pedidos ao Spotify. Espere um pouco.	Demasiadas peticiones a Spotify. Espera un poco.
 Isso precisa do Spotify Premium	Esto necesita Spotify Premium

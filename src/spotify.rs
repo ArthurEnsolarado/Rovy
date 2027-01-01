@@ -327,11 +327,33 @@ struct Conta {
     acesso: String,
     vale: Instant,
     espera: Instant,
+    /// Falhas seguidas; a próxima consulta boa apaga o aviso.
+    mal: u8,
     ap: Option<Aparelho>,
     t: Tela,
 }
 
 type Feito<T> = Result<T, String>;
+
+const PAUSAS: [u64; 2] = [500, 1500];
+
+/// Tropeço do lado deles (502, 503…) costuma passar em um instante: pergunta de novo após cada pausa.
+fn insistir(pausas: &[u64], mut f: impl FnMut() -> Option<(u16, Value)>) -> Option<(u16, Value)> {
+    for p in pausas {
+        match f() {
+            Some((500..=599, _)) => std::thread::sleep(Duration::from_millis(*p)),
+            r => return r,
+        }
+    }
+    f()
+}
+
+fn recusa(code: u16) -> String {
+    match code {
+        500..=599 => tf!("O Spotify está instável agora (erro {})", code),
+        _ => tf!("O Spotify respondeu {}", code),
+    }
+}
 
 impl Conta {
     fn mostra(&self) {
@@ -352,13 +374,14 @@ impl Conta {
 
     fn renovar(&mut self) -> Feito<()> {
         let form = format!("grant_type=refresh_token&client_id={}&refresh_token={}", self.conta, esc(&self.renova));
-        match self.h.spotify("POST", "https://accounts.spotify.com/api/token", None, Some(&form)) {
+        let ask = || self.h.spotify("POST", "https://accounts.spotify.com/api/token", None, Some(&form));
+        match insistir(&PAUSAS, ask) {
             Some((200, v)) => self.chaves(&v).ok_or_else(|| tr("O Spotify mandou uma resposta estranha").into()),
             Some((400, v)) if v["error"] == "invalid_grant" => {
                 self.sair();
                 Err(tr("O acesso ao Spotify venceu. Entre de novo.").into())
             }
-            Some((c, _)) => Err(tf!("O Spotify respondeu {}", c)),
+            Some((c, _)) => Err(recusa(c)),
             None => Err(tr("Sem conexão com o Spotify").into()),
         }
     }
@@ -373,8 +396,11 @@ impl Conta {
             if self.acesso.is_empty() || Instant::now() > self.vale || again {
                 self.renovar()?;
             }
-            let Some((code, v)) = self.h.spotify(how, &format!("{API}{path}"), Some(&self.acesso), body.as_deref())
-            else {
+            // repetir um POST poria a música duas vezes na fila
+            let pausas: &[u64] = if how == "POST" { &[] } else { &PAUSAS };
+            let url = format!("{API}{path}");
+            let ask = || self.h.spotify(how, &url, Some(&self.acesso), body.as_deref());
+            let Some((code, v)) = insistir(pausas, ask) else {
                 return Err(tr("Sem conexão com o Spotify").into());
             };
             match code {
@@ -388,7 +414,7 @@ impl Conta {
                     return Err(tr("Isso precisa do Spotify Premium").into());
                 }
                 403 => return Err(tr("O Spotify não deixou fazer isso agora").into()),
-                c => return Err(tf!("O Spotify respondeu {}", c)),
+                c => return Err(recusa(c)),
             }
         }
         Err(tr("O acesso ao Spotify venceu. Entre de novo.").into())
@@ -507,8 +533,9 @@ impl Conta {
         self.t.aqui = here.is_some() && here == v["device"]["id"].as_str();
         let now = self.t.faixa.as_ref().map(|f| f.uri.clone());
         if let Some(u) = now.filter(|u| was.as_ref() != Some(u)) {
-            let (_, v) = self.pede("GET", &format!("/me/library/contains?uris={}", esc(&u)), None)?;
-            self.t.curtida = v[0] == true;
+            // sem saber da curtida, o resto continua valendo
+            let r = self.pede("GET", &format!("/me/library/contains?uris={}", esc(&u)), None);
+            self.t.curtida = r.is_ok_and(|(_, v)| v[0] == true);
         }
         Ok(())
     }
@@ -609,6 +636,7 @@ impl Conta {
             Ok(()) => {
                 self.t = Tela { fase: Fase::Dentro, ..Default::default() };
                 self.t.erro = self.faz(Cmd::Olhar(true)).err();
+                self.mal = if self.t.erro.is_some() { 2 } else { 0 };
             }
             Err(e) => self.t = Tela { erro: Some(e).filter(|e| !e.is_empty()), ..Default::default() },
         }
@@ -625,6 +653,7 @@ pub fn dono(rx: Receiver<Cmd>, out: Out) {
         acesso: String::new(),
         vale: now,
         espera: now,
+        mal: 0,
         ap: None,
         t: Tela::default(),
     };
@@ -667,6 +696,11 @@ pub fn dono(rx: Receiver<Cmd>, out: Out) {
                     }
                     let e = c.faz(m).err();
                     c.t.ocupado = false;
+                    c.mal = 0;
+                    if e.is_some() {
+                        // tempo de ler antes de a próxima consulta apagar
+                        (c.mal, seen) = (2, Instant::now() + Duration::from_secs(8));
+                    }
                     c.t.erro = e.or(c.t.erro.take());
                 }
             }
@@ -675,9 +709,19 @@ pub fn dono(rx: Receiver<Cmd>, out: Out) {
                 let due = open && seen.elapsed() > Duration::from_secs(4);
                 if c.t.fase == Fase::Dentro && (due || news) {
                     seen = Instant::now();
-                    if let Err(e) = c.olhar() {
-                        c.t.erro = Some(e);
-                        seen += Duration::from_secs(15); // sem insistir
+                    let sem_listas = c.mal > 0 && c.t.itens.is_empty() && c.t.busca.is_empty();
+                    let r = if sem_listas { c.faz(Cmd::Olhar(true)) } else { c.olhar() };
+                    match r {
+                        Ok(()) if c.mal > 0 => (c.mal, c.t.erro) = (0, None),
+                        Ok(()) => {}
+                        Err(e) => {
+                            // uma falha só não incomoda ninguém; perder o login, sim
+                            c.mal = c.mal.saturating_add(1);
+                            if c.mal > 1 || c.t.fase != Fase::Dentro {
+                                c.t.erro = Some(e);
+                            }
+                            seen += Duration::from_secs(15); // sem martelar
+                        }
                     }
                 }
                 // parado há um quarto de hora: devolve a memória
@@ -696,6 +740,22 @@ pub fn dono(rx: Receiver<Cmd>, out: Out) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn insiste_so_no_tropeco_deles() {
+        let roda = |codes: &[u16]| {
+            let mut n = 0;
+            let r = insistir(&[0, 0], || {
+                n += 1;
+                Some((codes[n - 1], Value::Null))
+            });
+            (r.unwrap().0, n)
+        };
+        assert_eq!(roda(&[503, 200]), (200, 2));
+        assert_eq!(roda(&[503, 502, 503]), (503, 3));
+        assert_eq!(roda(&[429]), (429, 1));
+        assert_eq!(roda(&[401]), (401, 1));
+    }
 
     #[test]
     fn pkce_como_no_padrao() {
