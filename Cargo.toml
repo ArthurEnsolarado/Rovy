@@ -1,10 +1,10 @@
 [package]
 name = "rovy"
-version = "0.1.1"
+version = "0.2.0"
 edition = "2024"
 license = "MIT"
 repository = "https://github.com/ArthurEnsolarado/Rovy"
-description = "Barra, busca e Alt+Tab novos para o Windows 11, nas cores do papel de parede"
+description = "A new bar, search and Alt+Tab for Windows 11, in the colors of your wallpaper"
 
 [dependencies]
 chrono = { version = "0.4", features = ["serde"] }
@@ -54,6 +54,7 @@ features = [
     "Win32_NetworkManagement_IpHelper",
     "Win32_NetworkManagement_Ndis",
     "Win32_Security",
+    "Win32_Security_Cryptography",
     "Win32_Storage_EnhancedStorage",
     "Win32_Storage_FileSystem",
     "Win32_Storage_Packaging_Appx",
@@ -93,4 +94,5 @@ opt-level = 3
 strip = true
 
 [profile.dev]
+opt-level = 1
 debug = "line-tables-only"

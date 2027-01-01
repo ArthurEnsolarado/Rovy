@@ -20,16 +20,18 @@ $null = New-Item -ItemType Directory $trap
 Copy-Item $app "$trap\isca.exe"
 foreach ($f in Get-Content iscas.txt) { Set-Content "$trap\$f" 'nao sou uma dll' }
 Set-Content "$trap\cmd.exe" 'nao sou um programa'
-$list = @(@('unitarios', "$PWD\$unit", ''), @('telas', $app, '--render render'), @('autoteste', $app, '--selftest'), @('ataque', "$trap\isca.exe", '--ataque'))
+$list = @(@('unitarios', "$PWD\$unit", ''), @('telas', $app, '--render render', '1/3'), @('telas', $app, '--render render', '2/3'), @('telas', $app, '--render render', '3/3'), @('autoteste', $app, '--selftest'), @('ataque', "$trap\isca.exe", '--ataque'))
 if ($Internet) { $list += , @('internet', "$PWD\$unit", '--ignored --test-threads 1') }
+$telas = @()
 $runs = $list | ForEach-Object {
     # o ataque mede ritmo: espera as telas, que ocupam a placa de vídeo
-    if ($_[0] -eq 'ataque') { $null = $telas.WaitForExit(60000) }
+    if ($_[0] -eq 'ataque') { $telas | ForEach-Object { $null = $_.WaitForExit(60000) } }
     $i = New-Object Diagnostics.ProcessStartInfo $_[1], $_[2]
     $i.UseShellExecute = $false; $i.CreateNoWindow = $true; $i.WorkingDirectory = "$PWD"
     $i.RedirectStandardOutput = $true; $i.RedirectStandardError = $true; $i.StandardOutputEncoding = [Text.Encoding]::UTF8
+    if ($_[3]) { $i.EnvironmentVariables['ROVY_TEMAS'] = $_[3] }
     $p = [Diagnostics.Process]::Start($i)
-    if ($_[0] -eq 'telas') { $telas = $p }
+    if ($_[0] -eq 'telas') { $telas += $p }
     @{ n = $_[0]; p = $p; o = $p.StandardOutput.ReadToEndAsync(); e = $p.StandardError.ReadToEndAsync() }
 }
 $bad = 0

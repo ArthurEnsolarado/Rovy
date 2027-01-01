@@ -529,6 +529,8 @@ pub struct App {
     last_icon: Option<(isize, u32, Instant)>,
     /// O estado que acabamos de pedir ao player, até ele confirmar.
     media_ask: Option<(bool, Instant)>,
+    /// O painel do Spotify está à vista.
+    sees_spotify: bool,
     /// Pedido de posição que o player ainda não confirmou.
     seek_ask: Option<Instant>,
     /// Dono do ícone clicado na bandeja (processo e .exe): enquanto o menu dele está aberto, ela fica.
@@ -637,6 +639,7 @@ impl App {
                 last_act: None,
                 last_icon: None,
                 media_ask: None,
+                sees_spotify: false,
                 seek_ask: None,
                 guest: None,
                 beat_at: Instant::now(),
@@ -1448,6 +1451,11 @@ impl App {
         if beat && self.beat_at.elapsed() >= BEAT {
             self.beat();
         }
+        let see = self.m.panel == Panel::Spotify && self.shown(K::Panel);
+        if see != self.sees_spotify {
+            self.sees_spotify = see;
+            self.act(K::Panel, Act::Spotify(crate::spotify::Cmd::Olhar(see)));
+        }
         let watch = self.live && self.m.panel == Panel::Sistema && self.shown(K::Panel);
         if sonda::WATCH.swap(watch, Relaxed) != watch && watch {
             sonda::wake();
@@ -2002,7 +2010,9 @@ impl App {
         }
         let v = v.clamp(0.0, 1.0);
         self.m.music_vol = Some((v, mute));
-        if self.live {
+        if self.live && self.m.spotify.aqui {
+            let _ = self.svc.spotify.send(crate::spotify::Cmd::Volume(if mute { 0.0 } else { v }));
+        } else if self.live {
             let _ = self.svc.audio.send(AudioCmd::Music(v, mute));
         }
         self.dirty(K::Peek);
@@ -2257,6 +2267,17 @@ impl App {
                 return self.load_walls(true);
             }
             Input::Vivo if !t.is_empty() => return self.use_vivo(&t),
+            Input::SpotifyId if !t.is_empty() => {
+                if !crate::spotify::id_certo(&t) {
+                    let say = tr("O Client ID tem 32 letras e números. Confira se copiou inteiro.");
+                    return self.flash(Flash::Info(say.into()));
+                }
+                self.m.cfg.spotify = t;
+            }
+            Input::SpotifyBusca => {
+                self.m.spotify.busca = clean(&t, 80);
+                return self.act(K::Panel, Act::Spotify(crate::spotify::Cmd::Buscar(clean(&t, 80))));
+            }
             Input::City => self.m.cfg.cidade = t,
             Input::Github => self.m.cfg.github = t.trim_start_matches('@').into(),
             Input::Ics if t.starts_with("https://") || t.starts_with("webcal://") => self.m.cfg.calendarios.push(t),
@@ -2812,6 +2833,16 @@ impl App {
                     self.pin_down(K::Peek);
                 }
             }
+            Act::Spotify(c) => {
+                if self.live {
+                    let _ = self.svc.spotify.send(c);
+                }
+            }
+            Act::SemConvite => {
+                self.m.cfg.sem_convite_do_spotify = true;
+                self.saved();
+                self.dirty(K::Peek);
+            }
             Act::SeekTo(ms, _) => self.seek(ms as f32 / 1000.0 + 0.01, true),
             Act::Media(c) => {
                 if self.live {
@@ -2954,6 +2985,8 @@ impl App {
                         Input::City => self.m.cfg.cidade.clone(),
                         Input::Github => self.m.cfg.github.clone(),
                         Input::Wall => self.m.walls.q.clone(),
+                        Input::SpotifyId => self.m.cfg.spotify.clone(),
+                        Input::SpotifyBusca => self.m.spotify.busca.clone(),
                         _ => String::new(),
                     };
                 }
@@ -4110,6 +4143,16 @@ impl App {
                     self.dirty(K::Panel);
                 }
             }
+            Msg::Spotify(t) => {
+                if t.aqui && !self.m.spotify.aqui {
+                    self.m.music_vol = Some((0.6, false)); // como o aparelho nasce
+                    self.m.lyrics.clear();
+                }
+                self.m.spotify = *t;
+                self.dirty(K::Peek);
+                self.dirty(K::Panel);
+            }
+            Msg::MusicVol(_) if self.m.spotify.aqui => return,
             Msg::MusicVol(v) => {
                 self.m.music_vol = v;
                 self.dirty(K::Peek);
@@ -4142,14 +4185,15 @@ impl App {
                 if m.is_none() && self.m.peek.music {
                     self.unpeek();
                 }
+                let words = self.live && self.m.cfg.letras_de_musica && !self.m.spotify.aqui;
                 let known = m.as_ref().is_none_or(|m| m.dur > 0.0); // a duração chega depois do nome
                 if id != self.lyrics_for {
                     self.m.lyrics.clear();
-                    self.m.lyrics_busy = self.live && self.m.cfg.letras_de_musica && m.as_ref().is_some_and(|m| !m.web);
+                    self.m.lyrics_busy = words && m.as_ref().is_some_and(|m| !m.web);
                 }
                 if id != self.lyrics_for && known {
                     self.lyrics_for = id;
-                    if let Some(m) = m.as_ref().filter(|m| self.live && self.m.cfg.letras_de_musica && !m.web) {
+                    if let Some(m) = m.as_ref().filter(|m| words && !m.web) {
                         let _ = self.svc.net.send(NetCmd::Lyrics(m.title.clone(), m.artist.clone(), m.dur));
                     }
                 }
@@ -4480,6 +4524,14 @@ fn scrub(mut m: Msg) -> Msg {
             fix(&mut x.artist, 200);
             num(&mut x.pos);
             num(&mut x.dur);
+        }
+        Msg::Spotify(t) => {
+            t.erro.iter_mut().for_each(|e| fix(e, 160));
+            t.itens.truncate(60);
+            t.itens.iter_mut().chain(&mut t.faixa).for_each(|i| {
+                fix(&mut i.nome, 120);
+                fix(&mut i.sub, 120);
+            });
         }
         Msg::Lyrics(_, l) => {
             l.truncate(5000);
@@ -5295,6 +5347,33 @@ fn usability(a: &mut App, check: &mut dyn FnMut(bool, &str)) {
     check(crate::parse::calc("1,200.5 * 2") == Some(2401.0), "em inglês a vírgula separa os milhares");
     a.act(K::Panel, Act::Idioma("pt"));
 
+    // ---- Spotify
+    a.open_panel(Panel::Spotify, 900.0);
+    run(a, 400);
+    check(has(a, K::Panel, &Act::Input(Input::SpotifyId)), "sem conta, o painel do Spotify ensina a ligar");
+    check(!has(a, K::Panel, &Act::Spotify(crate::spotify::Cmd::Ligar)), "sem Client ID não há o que ligar");
+    for (id, ok) in [("torto", false), ("0123456789abcdef0123456789abcdef", true)] {
+        a.act(K::Panel, Act::Input(Input::SpotifyId));
+        send(a, K::Panel, WM_CHAR, 1);
+        write(a, K::Panel, id);
+        send(a, K::Panel, WM_CHAR, 13);
+        send(a, K::Panel, WM_KEYDOWN, VK_RETURN.0 as usize);
+        run(a, 60);
+        check((a.m.cfg.spotify == id) == ok, "o Client ID é conferido antes de guardar");
+    }
+    check(has(a, K::Panel, &Act::Spotify(crate::spotify::Cmd::Ligar)), "com Client ID aparece o botão de entrar");
+    a.news(Msg::Spotify(Box::new(crate::spotify::Tela {
+        fase: crate::spotify::Fase::Dentro,
+        itens: vec![crate::spotify::Item { nome: "Lista".into(), lista: true, ..Default::default() }],
+        ..Default::default()
+    })));
+    run(a, 60);
+    check(has(a, K::Panel, &Act::Spotify(crate::spotify::Cmd::Item(0))), "ligado, as listas aparecem para tocar");
+    a.news(Msg::Spotify(Box::default()));
+    a.m.cfg.spotify.clear();
+    a.dismiss();
+    run(a, 300);
+
     // ---- uma coisa aberta por vez, e cliques demais
     a.set_dial(0, true);
     run(a, 500);
@@ -5434,9 +5513,11 @@ fn usability(a: &mut App, check: &mut dyn FnMut(bool, &str)) {
     if let Some(p) = s.procs.last_mut() {
         (p.name, p.gpu, p.mem) = ("Jogo".into(), 0.8, 1);
     }
-    a.news(Msg::Sys(s));
+    a.news(Msg::Sys(s.clone()));
     run(a, 60);
     let before = first(a);
+    // de novo: uma leitura de verdade do PC pode ter chegado no meio
+    a.news(Msg::Sys(s));
     check(before != "Jogo" && has(a, K::Panel, &Act::ProcSort(Sort::Gpu)), "a lista começa pelo processador");
     a.act(K::Panel, Act::ProcSort(Sort::Gpu));
     check(first(a) == "Jogo", "clicar em Vídeo põe na frente quem mais usa a placa");

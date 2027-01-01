@@ -80,6 +80,12 @@ pub struct Config {
     pub ler_notificacoes: bool,
     pub cidade: String,
     pub github: String,
+    /// O Client ID que a pessoa criou no Spotify. Não é segredo; as chaves ficam cifradas à parte.
+    #[serde(default)]
+    pub spotify: String,
+    /// O convite no player já foi dispensado.
+    #[serde(default)]
+    pub sem_convite_do_spotify: bool,
     pub moedas: Vec<String>,
     pub relogios: Vec<String>,
     pub busca_na_web: String,
@@ -122,6 +128,8 @@ impl Default for Config {
             ler_notificacoes: false,
             cidade: String::new(),
             github: String::new(),
+            spotify: String::new(),
+            sem_convite_do_spotify: false,
             moedas: v(&["bitcoin", "ethereum"]),
             relogios: v(&["America/New_York", "Europe/London", "Asia/Tokyo"]),
             busca_na_web: "https://duckduckgo.com/?q=".into(),
@@ -251,6 +259,9 @@ impl Config {
         }
         self.github.retain(|c| c.is_ascii_alphanumeric() || c == '-');
         self.github.truncate(39);
+        if !crate::spotify::id_certo(&self.spotify) {
+            self.spotify.clear();
+        }
         self.moedas.retain(|m| m.len() < 80 && m.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-'));
         self.moedas.truncate(30);
         self.calendarios.retain(|u| u.starts_with("https://") || u.starts_with("webcal://"));
@@ -565,6 +576,9 @@ pub enum Input {
     Github,
     Ics,
     Wall,
+    /// Client ID do Spotify, e a busca nele.
+    SpotifyId,
+    SpotifyBusca,
     /// Link ou caminho de um papel animado.
     Vivo,
 }
@@ -585,6 +599,7 @@ pub enum Panel {
     Temas,
     Papeis,
     Bandeja,
+    Spotify,
     /// As ferramentas do Windows, com o botão direito no Rovy.
     Atalhos,
     /// Os instrumentos que não couberam na barra.
@@ -791,6 +806,7 @@ pub struct Model {
     pub now: DateTime<Local>,
     pub sys: Sys,
     pub media: Option<Media>,
+    pub spotify: crate::spotify::Tela,
     pub lyrics: Vec<(f32, String)>,
     pub lyrics_busy: bool,
     /// Força do som agora e nos dois instantes anteriores, de 0 a 1.
@@ -877,6 +893,7 @@ impl Model {
             now,
             sys: Sys::default(),
             media: None,
+            spotify: Default::default(),
             lyrics: vec![],
             lyrics_busy: false,
             beat: [0.0; 3],

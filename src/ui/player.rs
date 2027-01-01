@@ -96,12 +96,16 @@ fn cover(ui: &Ui, md: &Media, c: R, rad: f32) {
 pub fn drop(ui: &mut Ui, m: &Model, w: f32) -> f32 {
     let Some(md) = &m.media else { return HEAD };
     let (g, p) = (ui.g, ui.p);
+    let quiet = m.spotify.aqui && !md.web;
     let foot = match (&m.lyrics[..], m.cfg.letras_de_musica) {
+        _ if quiet => 46.0,
         ([], true) => 46.0,
         ([], false) => 104.0,
         _ => VIEW + 20.0,
     };
-    let h = HEAD + foot;
+    let base = HEAD + foot;
+    let more = if md.web { 0.0 } else { super::spotify::altura(m) };
+    let h = base + more;
     ui.card(r(0.0, 0.0, w, h), 14.0);
     cover(ui, md, r(PAD, PAD, ART, ART), 12.0);
     let x = PAD + ART + 20.0;
@@ -139,7 +143,10 @@ pub fn drop(ui: &mut Ui, m: &Model, w: f32) -> f32 {
         g.text(&count(md.dur as u64), r(w - PAD - 60.0, y + 16.0, 60.0, 18.0), dial(13.0), p.muted, Al::R);
     }
     let y = HEAD;
-    if !m.lyrics.is_empty() {
+    if quiet {
+        let t = tr("Tocando pelo Rovy, a letra fica de fora: regra do Spotify.");
+        g.text(t, r(PAD, y + 4.0, w - PAD * 2.0, 24.0), txt(13.0), p.muted, Al::L);
+    } else if !m.lyrics.is_empty() {
         lyrics(ui, m, r(PAD, y + 6.0, w - PAD * 2.0, VIEW));
     } else if !m.cfg.letras_de_musica {
         ui.button(r(PAD, y + 4.0, w - PAD * 2.0, 40.0), tr("Mostrar a letra"), Act::Toggle(Set::Lyrics), false);
@@ -148,6 +155,9 @@ pub fn drop(ui: &mut Ui, m: &Model, w: f32) -> f32 {
         let t =
             if m.lyrics_busy { tr("Procurando a letra…") } else { tr("Sem letra sincronizada para esta música.") };
         g.text(t, r(PAD, y + 4.0, w - PAD * 2.0, 24.0), txt(14.0), p.muted, Al::L);
+    }
+    if more > 0.0 {
+        super::spotify::rodape(ui, m, PAD, base, w - PAD * 2.0);
     }
     h
 }

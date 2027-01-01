@@ -6,8 +6,8 @@ use crate::theme::Look;
 use chrono::{Duration as Days, Months, Timelike};
 
 pub const PANEL_W: f32 = 356.0;
-const X: f32 = 20.0;
-const W: f32 = PANEL_W - 2.0 * X;
+pub const X: f32 = 20.0;
+pub const W: f32 = PANEL_W - 2.0 * X;
 
 pub fn width(p: &Panel) -> f32 {
     match p {
@@ -43,6 +43,7 @@ pub fn draw(ui: &mut Ui, m: &Model, h: f32, scroll: f32) -> f32 {
                 Panel::Temas => temas(ui, m),
                 Panel::Papeis => super::gallery::draw(ui, m, h, scroll),
                 Panel::Bandeja => bandeja(ui, m),
+                Panel::Spotify => super::spotify::draw(ui, m),
                 Panel::Mais => mais(ui, m),
                 Panel::Atalhos => atalhos(ui),
                 Panel::App(k) => app(ui, m, &k),
@@ -53,12 +54,12 @@ pub fn draw(ui: &mut Ui, m: &Model, h: f32, scroll: f32) -> f32 {
     end
 }
 
-fn title(ui: &Ui, t: &str) -> f32 {
+pub fn title(ui: &Ui, t: &str) -> f32 {
     ui.g.text(t, r(X, 16.0, W - 60.0, 26.0), txt(18.0).bold(), ui.p.text, Al::L);
     52.0
 }
 
-fn note(ui: &Ui, t: &str, y: f32) -> f32 {
+pub fn note(ui: &Ui, t: &str, y: f32) -> f32 {
     y + ui.g.para(t, X, y, W, txt(13.0), ui.p.muted)
 }
 
@@ -69,7 +70,7 @@ fn pair(ui: &Ui, y: f32, a: &str, b: &str) -> f32 {
     y + 26.0
 }
 
-fn field(ui: &mut Ui, m: &Model, y: f32, kind: Input, value: &str, ask: &str) -> f32 {
+pub fn field(ui: &mut Ui, m: &Model, y: f32, kind: Input, value: &str, ask: &str) -> f32 {
     field_at(ui, m, r(X, y, W, 36.0), kind, value, ask);
     y + 36.0
 }
@@ -238,7 +239,7 @@ fn clima(ui: &mut Ui, m: &Model) -> f32 {
 }
 
 /// Botão no canto do título, do tamanho do texto dele em cada tema.
-fn corner(ui: &mut Ui, label: &'static str, act: Act) {
+pub fn corner(ui: &mut Ui, label: &'static str, act: Act) {
     let w = ui.g.width(label, txt(13.0).bold()) + 22.0;
     ui.button(r(X + W - w, 14.0, w, 30.0), label, act, false);
 }
@@ -590,6 +591,10 @@ fn config(ui: &mut Ui, m: &Model) -> f32 {
         tr("Letra da música"),
         tr("Envia título e artista ao LRCLIB"),
     );
+    let on = m.spotify.fase == crate::spotify::Fase::Dentro;
+    let say = if on { tr("Spotify ligado") } else { tr("Ligar o Spotify") };
+    ui.button(r(X, y + 4.0, W, 34.0), say, Act::Panel(Panel::Spotify), false);
+    y += 46.0;
     y = switch(
         ui,
         y,

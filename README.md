@@ -1,154 +1,128 @@
 # Rovy
 
-Barra, busca e Alt+Tab novos para o Windows 11, nas cores do seu papel de parede.
-Feito em Rust com Direct2D: sem conta e sem anúncio.
+A new bar, search and Alt+Tab for Windows 11, in the colors of your wallpaper.
+Made in Rust with Direct2D: no account, no ads. English, Spanish and Portuguese.
 
-![O mostrador aberto](docs/mostrador.png)
+[Leia em português](LEIAME.md)
 
-| Busca | Papéis de parede |
+![The dial, open](docs/mostrador.png)
+
+| Search | Wallpapers |
 |---|---|
-| ![Busca](docs/busca.png) | ![Papéis de parede](docs/papeis.png) |
+| ![Search](docs/busca.png) | ![Wallpapers](docs/papeis.png) |
 
-As imagens são desenhadas pelo próprio programa, com dados de exemplo.
+| Live wallpapers | Spotify and player |
+|---|---|
+| ![Live wallpapers](docs/animados.png) | ![Spotify](docs/spotify.png) |
 
-## Usar
+The program draws these pictures itself, with sample data. The paintings are public domain, from the Cleveland Museum of Art.
 
-Feito para o Windows 11. No Windows 10 os ícones e as fontes já se adaptam, mas o resto ainda não foi testado lá. Baixe o zip em [Releases](https://github.com/ArthurEnsolarado/Rovy/releases), extraia e abra o
-`rovy.exe`. Ele não tem assinatura digital, então o Windows pode avisar que não o reconhece. Para sair, use **Fechar Rovy** nas
-configurações: a barra do Windows volta. YouTube e sites como papel de parede usam o WebView2, que já vem no Windows 11.
+## Use
 
-Para compilar, com o [Rust](https://rustup.rs) instalado:
+Made for Windows 11. On Windows 10 the icons and fonts adapt, but the rest is untested there. Download the zip from
+[Releases](https://github.com/ArthurEnsolarado/Rovy/releases), extract it and open `rovy.exe`. It is not digitally
+signed, so Windows may say it does not recognize it. To leave, use **Close Rovy** in the settings: the Windows taskbar
+comes back. YouTube, websites and Spotify use WebView2, which ships with Windows 11.
+
+The language follows Windows. To change it, right-click the empty part of the bar.
+
+To build it, with [Rust](https://rustup.rs) installed:
 
 ```powershell
 cargo build --release
 .\target\release\rovy.exe
 ```
 
-- **Win**: busca. Abre apps, arquivos, janelas e telas de Configurações, e entende
-  `18% de 240`, `timer 10 min`, `foco 25`, `tarefa remédio 22h`, `evento dentista sex 14h`, `desligar`.
-- **Vários monitores**: cada um tem a própria barra e o próprio mostrador, na escala dele. A busca e o Alt+Tab abrem onde está o mouse. Jogo em tela cheia num monitor continua sem barra, mesmo com você usando o outro. Dá para deixar a barra só no principal em Configurar.
-- **Animações**: a pílula clicada cresce e vira o painel, e o painel volta para ela ao fechar. Param todas se "Efeitos de animação" estiver desligado no Windows.
-- **Player** (entre os apps e o centro, quando há música): capa, título, barras que seguem o som dele, pausar e próxima.
-  Pare o mouse nele para descer o player inteiro, com a letra acompanhando a voz; clique num verso para pular até ele. Clique nele para prender aberto; clicar fora, Esc ou outro clique fecha.
-  A roda do mouse nele muda só o volume da música, sem mexer no resto do PC; a régua e o mudo ficam ao lado dos botões.
-  As barras leem só o medidor de volume do Windows: nenhum áudio é gravado. A letra é opcional e vem do LRCLIB, que
-  recebe título, artista e duração.
-- **Alt+Tab**: as janelas por ordem de uso, com miniaturas ao vivo, também das janelas minimizadas quando o Windows tem a imagem. Continue segurando o Alt e digite para filtrar; Delete ou o × fecha a janela. O mouse também escolhe, mas o teclado tem prioridade.
-- **Mostrador** (no meio): hora, calendário, letra da música, timer, volume, códigos de login, próximo compromisso.
-  Pare o mouse nele para abrir, com relógio de ponteiros e os compromissos das próximas 12 horas na beirada. Solte arquivos nele para guardá-los à mão e arraste de volta quando precisar.
-- **Tarefas e lembretes**: escreva a hora junto ("ligar pra Ana em 20 min", "conta amanhã"). Na hora, o mostrador avisa;
-  dá para adiar, tirar a hora ou começar um foco de 25 min com o nome da tarefa. O Rovy precisa estar aberto.
-- **Bandeja**: os ícones dos programas, também os que já estavam abertos, com clique, clique duplo e o menu do clique direito. Ela fica aberta junto com o menu.
-- **Prévia**: pare o mouse num app para ver as janelas dele ao vivo. Nos outros itens aparece o nome; se preferir ele no
-  meio da barra, ligue "Nome no centro" em Configurar.
-- **Sistema** (clique em CPU, RAM ou rede): processador, memória, placa de vídeo e disco pelo nome, com uso, velocidade, temperatura da placa e o que cada número mede. A lista de programas ordena por CPU, RAM ou Vídeo; clique num programa para mostrar a janela, abrir a pasta ou encerrar.
-  Se algo congelar por mais de 0,7 s, o painel diz se foi o PC inteiro ou só o Rovy, e quem mais pesava. O histórico fica só neste PC, em `travadas.txt`, na pasta de dados do Rovy.
-- **Barra cheia**: os instrumentos que não cabem ficam em `+N`. O canto direito da tela mostra a área de trabalho.
-- **Fixados**: na primeira vez a barra começa com os do Windows. Para mudar, clique direito num app da barra ou da busca.
-- **Barra**: clique direito num app mostra as janelas dele e fixa; clique do meio abre outra janela;
-  a roda do mouse muda o volume; clique direito no vazio abre a configuração.
+- **Win**: search. Opens apps, files, windows and Settings pages, and understands
+  `18% of 240`, `timer 10 min`, `focus 25`, `todo medicine 10pm`, `event dentist fri 2:30pm`, `shutdown`.
+- **Many monitors**: each one has its own bar and dial, at its own scale. Search and Alt+Tab open where the mouse is.
+- **Player**: cover, title and controls between the apps and the center. Rest the mouse on it for the whole player. The
+  wheel changes only the music volume. Lyrics are optional and come from LRCLIB.
+- **Spotify**: connect your account to search, play your playlists, like songs and play without the Spotify app open.
+  See below.
+- **Alt+Tab**: windows in order of use, with live previews. Keep Alt down and type to filter; Delete closes a window.
+- **Dial** (in the middle): clock, calendar, lyrics, timer, volume, login codes, next appointment. Drop files on it to
+  keep them at hand.
+- **Tasks and reminders**: write the time with it ("call Ana in 20 min", "bill tomorrow"). Rovy must be open to remind you.
+- **Tray**: every program icon, what it says, and its own menu.
+- **System** (click CPU, RAM or network): processor, memory, graphics card and disk by name, with the heaviest programs.
+  If something freezes for more than 0.7 s, it says whether it was the whole PC or just Rovy.
+- **Pinned apps**: the first time, the bar starts with the ones from Windows. Right-click an app to change that.
 
-Com um programa aberto como administrador na frente, o Windows não entrega o teclado a apps comuns:
-a tecla Win e o Alt+Tab voltam a ser os do Windows, e a busca pede um clique antes de digitar.
+With a program running as administrator in front, Windows does not give the keyboard to common apps: the Win key and
+Alt+Tab are the Windows ones again. In full screen (games, video) the bar hides; the Win key brings it up with the search.
 
-Em tela cheia (jogos, vídeo) a barra some e o teclado volta a ser só do Windows.
+## Themes and wallpapers
 
-## Temas e papéis de parede
+Sixteen looks: Aero Glass and Frutiger Aero, with the 16 Windows 7 glass colors, Liquid Glass, Dark Glass, Luna, Classic,
+Modern dark and light, Pure black, Instrument, Terminal, Neon, Nordic, Sakura, Coffee and Paper.
 
-Clique direito na barra, depois **Tema**. São sete: Aero Glass, Frutiger Aero, Moderno escuro, Moderno claro,
-Luna, Terminal e Instrumento.
+The gallery suggests wallpapers that match the theme and searches Wallhaven, Danbooru, Wikimedia Commons, NASA, the Cleveland
+Museum of Art and Bing's photo of the day: safe content only. Images the archives tag as AI-made are left out. A small
+typo does not stop the search.
+**Back to mine** returns the wallpaper you had before.
 
-O ícone de quadro na barra (ou **Papéis de parede**, no painel de Controles) abre a galeria: sugestões que combinam com o tema, anime, natureza, espaço, cidade,
-jogos, carros, minimalista, arte digital e a foto do dia do Bing. A busca procura no acervo inteiro do
-wallhaven.cc (só conteúdo livre, de Full HD para cima) e baixa o arquivo original. A troca entra em onda, atrás dos
-ícones. As telas em miniatura no alto
-mostram o que está em cada monitor: clique numa para trocar só ela, ou use **Todas as telas** ou **Estender**.
-O que você usou fica em **Baixados**, de onde dá para reaplicar ou mandar para a Lixeira.
-**Voltar ao meu** devolve o papel que você tinha antes. Pela busca também dá: `papel totoro`, `tema luna`.
+In the **Animated** tab, pick a video or GIF from the PC or paste a link: YouTube, X or any page. When nobody can see it, or
+with a game in full screen, it stops.
 
-### Animados
+## Spotify
 
-Na aba **Animados**, escolha um vídeo ou GIF do PC ou cole um link: YouTube (vídeo, lista ou canal), X ou uma página
-qualquer. Se a página tiver um arquivo de vídeo, o Rovy baixa a maior versão que achar (até 400 MB) e toca do PC. Se não
-der para baixar, abre a página e mostra só o vídeo. Sem vídeo, a página inteira vira o papel.
+Spotify asks each person to use their own free developer app, and its playback needs **Premium**. The panel walks you through it:
 
-Som, velocidade, quadros por segundo, qualidade e encaixe se ajustam ali mesmo. Quando ninguém vê o papel, ou com um jogo
-em tela cheia, ele para. Alguns sites bloqueiam programas e não abrem.
+1. At [developer.spotify.com/dashboard](https://developer.spotify.com/dashboard), click **Create app**.
+2. Under **Redirect URIs**, paste `http://127.0.0.1:8898/callback` and save.
+3. Copy the **Client ID**, paste it in Rovy and sign in, in your browser.
 
-## Se algo der errado
+You type the password only on Spotify's site. The access key is stored encrypted by Windows for your user and lasts 6 months;
+**Sign out** erases it. While music plays through Rovy, lyrics stay off, because Spotify's rules do not allow them together.
+Rovy is not made or endorsed by Spotify.
 
-A barra do Windows volta sozinha quando o Rovy fecha, mesmo se ele travar: um segundo processo
-`rovy` cuida disso. Se ainda assim ela não voltar:
+## If something goes wrong
+
+The Windows taskbar comes back by itself when Rovy closes, even if it crashes. If it does not:
 
 ```powershell
-.\target\release\rovy.exe --restore
+.\rovy.exe --restore
 ```
 
-## O que sai do PC
+## What leaves the PC
 
-Nada, até você ligar:
+Nothing, until you turn it on:
 
-| Recurso | Vai para | O que vai |
+| Feature | Goes to | What is sent |
 |---|---|---|
-| Clima | open-meteo.com | nome da cidade ou o centro dela |
-| Letra da música | lrclib.net | título, artista e duração |
-| Moedas | coingecko.com | quais moedas |
-| GitHub | api.github.com | seu usuário |
-| Galeria de papéis | wallhaven.cc, bing.com | o que você procurar, só com a galeria aberta |
-| Animados do YouTube | YouTube | o vídeo pedido, como numa aba do navegador |
-| Animados do X | vxtwitter.com, fxtwitter.com, video.twimg.com | o número do post |
-| Outros links animados | o site do link e o servidor de vídeo dele | o pedido da página e do vídeo |
-| Agenda | o endereço ICS que você colar | só o pedido de leitura |
+| Weather | open-meteo.com | the city name or its center |
+| Lyrics | lrclib.net | title, artist and duration |
+| Spotify | spotify.com, scdn.co | what you search, play and like, with your account |
+| Coins | coingecko.com | which coins |
+| GitHub | api.github.com | your user name |
+| Wallpaper gallery | wallhaven.cc, donmai.us, wikimedia.org, nasa.gov, clevelandart.org, bing.com | what you search, only with the gallery open |
+| YouTube live wallpapers | YouTube | the video, as in a browser tab |
+| X live wallpapers | vxtwitter.com, fxtwitter.com, video.twimg.com | the post number |
+| Other live links | the link's site and its video server | the request for the page and the video |
+| Calendar | the ICS address you paste | only the read request |
 
-**Usar a cidade mais próxima** (no painel do clima) pergunta a posição ao Windows só quando você clica, compara com uma
-lista de cidades que vem no programa e esquece. O Rovy não grava nem envia coordenadas suas. Para saber a posição,
-o próprio Windows pode consultar a Microsoft; quem não quiser isso escreve o nome da cidade.
+**Use the nearest city** asks Windows for the position only when you click, compares it with a list of cities inside the
+program and forgets it. Rovy never stores or sends your coordinates.
 
-## Widget próprio
+## Security
 
-Em `%APPDATA%\Rovy\config.toml`:
+- Downloads only over HTTPS and with a size limit. File names are made here and the type is checked by its content.
+- DLLs only from System32: a fake DLL next to the .exe is ignored.
+- Forged messages from other programs do not close, freeze or hide the bar.
+- Copied login codes stay out of the clipboard history and the cloud.
+- Calendar addresses are plain text in `config.toml`. Treat that file like a password.
 
-```toml
-[[personalizados]]
-nome = "Espaço"
-comando = "echo ola"   # a primeira linha que o comando escrever aparece na barra
-segundos = 60
-```
+This does not protect you from a malicious program already running with your account.
 
-Depois marque-o em Configurar, em "Instrumentos na barra". Ele só roda depois que você clicar nele, ler o comando e
-permitir. Mudou o comando, pede de novo.
+## Develop
 
-## Segurança
+`.\testar.ps1` runs the unit tests, draws every screen into `render\`, and tests and attacks the interface on an invisible
+desktop. Nothing shows on your screen. With `-Internet` it also tests the real servers.
 
-- Downloads só por HTTPS e com limite de tamanho. Os da galeria, só dos servidores conhecidos; os de um link que você colar,
-  do servidor que a página indicar, nunca de um endereço da rede de casa. O nome do arquivo é montado aqui e o tipo
-  é conferido pelo conteúdo.
-- DLLs só da System32: uma DLL falsa ao lado do .exe é ignorada.
-- Mensagens forjadas por outros programas não fecham, não travam e não escondem a barra.
-- Códigos de login copiados ficam fora do histórico (Win+V) e da nuvem.
-- Endereços de agenda ficam em texto comum no `config.toml`. Trate esse arquivo como uma senha.
+To add a language, copy `src/idiomas/en.tsv`, translate the second column and add a line in `src/idioma.rs`. A test lists
+whatever is missing. The code and its comments are in Portuguese.
 
-Isto não protege contra um programa malicioso que já roda com a sua conta: ele pode encerrar qualquer app seu.
-
-## Desenvolver
-
-`.\testar.ps1` roda os testes unitários, desenha todas as telas em `render\`, testa e ataca a interface numa
-área de trabalho invisível. Nada aparece na sua tela. Com `-Internet`, testa também os servidores de verdade.
-
-| Arquivo | Papel |
-|---|---|
-| `app.rs` | janelas, eventos, ações |
-| `ui/` | desenho das telas |
-| `gfx.rs`, `theme.rs` | Direct2D e paleta |
-| `services.rs` | threads de dados |
-| `input.rs`, `taskbar.rs`, `wins.rs` | teclado, barra do Windows, janelas dos outros |
-| `tray.rs`, `ui/peek.rs` | bandeja, prévia das janelas |
-| `parse.rs`, `search.rs`, `edit.rs` | texto, busca, cursor e seleção |
-| `cidades.rs` | cidade mais próxima, sem rede |
-| `papel.rs`, `acervos.rs` | galeria, downloads, onda e os acervos |
-| `vivo.rs`, `vivo/` | papéis animados, num processo separado |
-| `guarda.rs`, `ataque.rs` | proteções e os ataques que as testam |
-
-## Licença
+## License
 
 [MIT](LICENSE).

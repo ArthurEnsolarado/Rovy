@@ -91,6 +91,7 @@ pub enum Msg {
     Canal(u64, crate::vivo::Canal),
     /// O arquivo escolhido para o papel animado.
     VivoFile(String),
+    Spotify(Box<crate::spotify::Tela>),
 }
 
 pub enum AudioCmd {
@@ -156,6 +157,7 @@ pub struct Services {
     pub find: Sender<Find>,
     pub paper: Sender<PaperCmd>,
     pub vivo: Sender<Vec<crate::vivo::Vivo>>,
+    pub spotify: Sender<crate::spotify::Cmd>,
 }
 
 fn worker<T: Send + 'static>(out: &Out, f: impl FnOnce(Receiver<T>, Out) + Send + 'static) -> Sender<T> {
@@ -204,6 +206,7 @@ pub fn start(main: HWND) -> (Services, Receiver<Msg>) {
         find: worker(&out, papel::finder),
         paper: worker(&out, papel::changer),
         vivo: worker(&out, crate::vivo::dono),
+        spotify: worker(&out, crate::spotify::dono),
     };
     let _ = s.load.send(LoadCmd::Wallpaper);
     let _ = s.load.send(LoadCmd::Index);
@@ -215,6 +218,7 @@ impl Services {
         let c = &m.cfg;
         let _ = self.net.send(NetCmd::Cfg(c.clone()));
         let _ = self.notifs.send(c.ler_notificacoes);
+        let _ = self.spotify.send(crate::spotify::Cmd::Conta(c.spotify.clone()));
         WEB.store(c.navegador_no_player, Relaxed);
         let mut run = c.personalizados.clone();
         for x in run.iter_mut().filter(|x| !m.permitted(x)) {
@@ -596,7 +600,10 @@ fn browser(id: &str) -> bool {
     let id = id.to_lowercase();
     // o Firefox se apresenta com um código
     let known = ["chrome", "msedge", "brave", "opera", "vivaldi", "firefox", "chromium", "thorium", "zen", "arc"];
-    !id.contains("_crx_") && (code(&id) || known.iter().any(|k| stem(&id).to_lowercase().starts_with(k)))
+    // e o navegador embutido num programa é o programa
+    !id.contains("_crx_")
+        && !id.contains("webview2")
+        && (code(&id) || known.iter().any(|k| stem(&id).to_lowercase().starts_with(k)))
 }
 
 /// Qual dos players abertos seguir: (navegador?, tocando?) de cada um e qual o Windows aponta.
@@ -675,7 +682,7 @@ impl Http {
         let tls = TlsConfig::builder().provider(TlsProvider::NativeTls).root_certs(RootCerts::PlatformVerifier).build();
         let cfg = ureq::Agent::config_builder()
             .tls_config(tls)
-            .user_agent("Rovy/0.1")
+            .user_agent(concat!("Rovy/", env!("CARGO_PKG_VERSION")))
             .https_only(true) // vale também para onde um servidor tentar redirecionar
             .max_redirects(5)
             .timeout_global(Some(Duration::from_secs(20)));
@@ -789,6 +796,24 @@ impl Http {
             std::fs::rename(&tmp, to)
         };
         run().inspect_err(|_| _ = std::fs::remove_file(&tmp))
+    }
+    /// Um pedido ao Spotify: a resposta e o que veio nela, também nos erros. Nada se não há rede.
+    /// Com chave o corpo é JSON; sem ela, um formulário (o login).
+    pub fn spotify(&self, how: &str, url: &str, key: Option<&str>, body: Option<&str>) -> Option<(u16, Value)> {
+        if !["https://api.spotify.com/v1/", "https://accounts.spotify.com/api/token"].iter().any(|h| url.starts_with(h))
+        {
+            return None;
+        }
+        let kind = if key.is_some() { "application/json" } else { "application/x-www-form-urlencoded" };
+        let mut ask = ureq::http::Request::builder().method(how).uri(url).header("Content-Type", kind);
+        if let Some(k) = key {
+            ask = ask.header("Authorization", format!("Bearer {k}"));
+        }
+        let ask = ask.body(body.unwrap_or("").to_string()).ok()?;
+        let ask = self.0.configure_request(ask).http_status_as_error(false).max_redirects(0).build();
+        let mut r = self.0.run(ask).ok()?;
+        let v = r.body_mut().with_config().limit(4 << 20).read_to_string().unwrap_or_default();
+        Some((r.status().as_u16(), serde_json::from_str(&v).unwrap_or(Value::Null)))
     }
     pub fn text(&self, url: &str) -> std::result::Result<String, String> {
         // Sem o endereço no erro: o de uma agenda é segredo.

@@ -576,3 +576,51 @@ Automático	Automatic
 O Rovy não conseguiu abrir. {}	Rovy could not open. {}
 1 pente	1 stick
 {} pentes	{} sticks
+O Spotify não liberou o acesso	Spotify did not grant access
+Pronto! Pode fechar esta aba e voltar para o Rovy.	Done! You can close this tab and go back to Rovy.
+Não deu para esperar o login neste PC	Could not wait for the login on this PC
+O login demorou demais. Tente de novo.	The login took too long. Try again.
+O Spotify recusou o login. Confira o Client ID e o endereço de volta.	Spotify refused the login. Check the Client ID and the redirect address.
+Sem conexão com o Spotify	No connection to Spotify
+O Spotify mandou uma resposta estranha	Spotify sent an unexpected answer
+O acesso ao Spotify venceu. Entre de novo.	Your Spotify access expired. Sign in again.
+O Spotify respondeu {}	Spotify answered {}
+Muitos pedidos ao Spotify. Espere um pouco.	Too many requests to Spotify. Wait a moment.
+Isso precisa do Spotify Premium	This needs Spotify Premium
+O Spotify não deixou fazer isso agora	Spotify did not allow that right now
+O Spotify não conseguiu tocar essa	Spotify could not play this one
+O Spotify não aceitou este PC. Saia da conta e entre de novo.	Spotify did not accept this PC. Sign out and sign in again.
+O tocador do Spotify não abriu	The Spotify player did not open
+Toque alguma música primeiro	Play a song first
+{} entrou na fila	{} added to the queue
+Ligar o Spotify	Connect Spotify
+Busque, toque suas listas e curta músicas daqui, sem abrir o Spotify. Leva uns 2 minutos, uma vez só.	Search, play your playlists and like songs from here, without opening Spotify. Takes about 2 minutes, just once.
+Entre no site de desenvolvedor do Spotify e clique em Create app.	Sign in to the Spotify developer site and click Create app.
+Abrir o site	Open the site
+Dê o nome que quiser. Em Redirect URIs, cole este endereço e salve:	Give it any name. Under Redirect URIs, paste this address and save:
+Copie o Client ID que aparece no app criado e cole aqui:	Copy the Client ID shown in the new app and paste it here:
+Esperando você entrar, no navegador…	Waiting for you to sign in, in the browser…
+Cancelar	Cancel
+Entrar com o Spotify	Sign in with Spotify
+Precisa do Spotify Premium: é regra deles. A senha é só no site do Spotify, o Rovy nunca a vê. O acesso fica cifrado neste PC e dura 6 meses.	Needs Spotify Premium: that is their rule. Your password is only typed on Spotify's site, Rovy never sees it. Access is stored encrypted on this PC and lasts 6 months.
+Sair	Sign out
+Tirar das curtidas	Remove from liked
+Curtir	Like
+Ordem aleatória	Shuffle
+Repetir	Repeat
+Tocar pelo Rovy	Play through Rovy
+Buscar música, artista ou lista	Search songs, artists or playlists
+Um instante…	One moment…
+Voltar para as suas listas	Back to your playlists
+Suas listas aparecem aqui.	Your playlists show up here.
+Tocar {}	Play {}
+Pôr na fila	Add to queue
+Abrir no Spotify	Open in Spotify
+Nomes e músicas vêm do Spotify.	Names and music come from Spotify.
+Buscar no Spotify	Search Spotify
+Quer usar o player inteiro?	Want the full player?
+Ligue o Spotify: busca, listas e curtir daqui	Connect Spotify: search, playlists and likes
+Não mostrar mais	Don't show again
+Tocando pelo Rovy, a letra fica de fora: regra do Spotify.	Playing through Rovy, lyrics stay off: Spotify's rule.
+Spotify ligado	Spotify connected
+O Client ID tem 32 letras e números. Confira se copiou inteiro.	The Client ID has 32 letters and digits. Check that you copied all of it.

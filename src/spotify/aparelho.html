@@ -1,0 +1,27 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://sdk.scdn.co; frame-src https://sdk.scdn.co; connect-src https://*.spotify.com https://*.scdn.co wss://*.spotify.com; img-src https://*.scdn.co">
+<title>Rovy</title>
+<script>
+// O aparelho "Rovy" do Spotify: só som. A chave chega pelo programa e vive só na memória.
+const diz = (k, v) => chrome.webview.postMessage([k, String(v)]);
+let chave = "", espera = [], player;
+chrome.webview.addEventListener("message", e => {
+  const m = e.data;
+  if (m.chave) { chave = m.chave; espera.splice(0).forEach(f => f(chave)); }
+  if (m.volume != null && player) player.setVolume(m.volume);
+});
+window.onSpotifyWebPlaybackSDKReady = () => {
+  player = new Spotify.Player({
+    name: "Rovy", volume: 0.6, enableMediaSession: true,
+    getOAuthToken: f => { espera.push(f); diz("chave", ""); },
+  });
+  player.addListener("ready", e => diz("pronto", e.device_id));
+  player.addListener("not_ready", () => diz("caiu", ""));
+  for (const k of ["initialization_error", "authentication_error", "account_error", "playback_error"])
+    player.addListener(k, e => diz(k, e.message));
+  player.addListener("player_state_changed", s => diz("toca", s && !s.paused ? 1 : 0));
+  player.connect();
+};
+</script>
+<script src="https://sdk.scdn.co/spotify-player.js" onerror="diz('rede','')"></script>

@@ -76,7 +76,7 @@ struct Estado {
 
 pub struct Teia(Rc<Estado>);
 
-fn text(p: PWSTR) -> String {
+pub fn text(p: PWSTR) -> String {
     let s = unsafe { p.to_string() }.unwrap_or_default();
     unsafe { CoTaskMemFree(Some(p.0.cast())) };
     s

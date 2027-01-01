@@ -25,6 +25,7 @@ mod parse;
 mod search;
 mod services;
 mod sonda;
+mod spotify;
 mod taskbar;
 mod theme;
 mod tray;
@@ -67,6 +68,10 @@ fn main() {
         "--vivo" => {
             ole();
             vivo::motor::run()
+        }
+        "--spotify" => {
+            ole();
+            spotify::run()
         }
         "--escolher" => vivo::escolher(),
         "--render" => {

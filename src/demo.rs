@@ -298,10 +298,14 @@ fn shot(g: &Gfx, m: &Model, bg: &Img, open: f32, extra: Vec<(f32, f32, Draw)>, p
 pub fn render(dir: &str) -> Result<()> {
     let _ = std::fs::create_dir_all(dir);
     let g = Gfx::new()?;
-    // `ROVY_TEMAS=escuro,papel` desenha só estes
+    // `ROVY_TEMAS=escuro,papel` desenha só estes; `1/3`, a primeira de três partes de tudo
     let some = std::env::var("ROVY_TEMAS").unwrap_or_default();
-    let want = |l: &Look| some.is_empty() || some.split(',').any(|s| s == format!("{l:?}").to_lowercase());
-    for look in Look::ALL.into_iter().filter(want) {
+    let part = some.split_once('/').and_then(|(a, b)| Some((a.parse::<usize>().ok()?, b.parse::<usize>().ok()?)));
+    let want = |(i, l): &(usize, Look)| match part {
+        Some((a, n)) => i % n.max(1) + 1 == a,
+        None => some.is_empty() || some.split(',').any(|s| s == format!("{l:?}").to_lowercase()),
+    };
+    for (_, look) in Look::ALL.into_iter().enumerate().filter(want) {
         let bg = scene(look);
         let mut m = model(look, &bg);
         let name = |n: &str| format!("{dir}\\{look:?}-{n}.png").to_lowercase();
@@ -396,6 +400,40 @@ pub fn render(dir: &str) -> Result<()> {
             (60.0, 300.0, Box::new(|ui| _ = ui::peek::draw(ui, &y, ui::peek::width(ui.g, &y, W)))),
         ];
         shot(&g, &m, &bg, 0.0, extra, &name("10-bandeja"))?;
+
+        // Spotify: o passo a passo e a conta ligada
+        let mut fora = model(look, &bg);
+        fora.panel = Panel::Spotify;
+        fora.cfg.spotify = "0123456789abcdef0123456789abcdef".into();
+        let mut dentro = model(look, &bg);
+        dentro.panel = Panel::Spotify;
+        let it = |nome: &str, sub: &str, lista| {
+            let uri = format!("spotify:track:{}", nome.len());
+            crate::spotify::Item { uri, nome: nome.into(), sub: sub.into(), lista }
+        };
+        let song = it(ex("Exemplo de música", "Example song"), ex("Nome do artista", "Artist name"), false);
+        dentro.spotify = crate::spotify::Tela {
+            fase: crate::spotify::Fase::Dentro,
+            itens: vec![
+                song.clone(),
+                it(ex("Outra faixa", "Another track"), ex("Nome do artista", "Artist name"), false),
+                it(ex("Estudo e foco", "Study and focus"), ex("você", "you"), true),
+                it(ex("Viagem", "Road trip"), ex("você", "you"), true),
+            ],
+            faixa: Some(song),
+            tocando: true,
+            curtida: true,
+            aparelho: ex("Celular", "Phone").into(),
+            ..Default::default()
+        };
+        dentro.peek.music = true;
+        let (hf, hd) = (height(&fora), height(&dentro));
+        let all: Vec<(f32, f32, Draw)> = vec![
+            (60.0, BAR_H + 4.0, Box::new(|ui| _ = ui::panels::draw(ui, &fora, hf, 0.0))),
+            (480.0, BAR_H + 4.0, Box::new(|ui| _ = ui::panels::draw(ui, &dentro, hd, 0.0))),
+            (900.0, BAR_H + 4.0, Box::new(|ui| _ = ui::peek::draw(ui, &dentro, ui::player::WIDE))),
+        ];
+        shot(&g, &m, &bg, 0.0, all, &name("12-spotify"))?;
 
         let ix = Index {
             pinned: vec![],
@@ -508,6 +546,10 @@ pub fn render(dir: &str) -> Result<()> {
         let (w, h) = ui::switch::size(m.switch.wins.len(), W * 0.92, H * 0.86);
         let d: Draw = Box::new(|ui| ui::switch::draw(ui, &m, w, h, W * 0.92));
         shot(&g, &m, &bg, 0.0, vec![((W - w) / 2.0, (H - h) / 2.0, d)], &name("8-alt-tab"))?;
+    }
+
+    if part.is_some_and(|p| p.0 != 1) {
+        return Ok(()); // o resto não depende do tema: fica com a primeira parte
     }
 
     // Estados do mostrador fechado, um embaixo do outro.

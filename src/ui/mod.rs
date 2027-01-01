@@ -13,6 +13,7 @@ pub mod peek;
 pub mod player;
 pub mod search;
 pub mod sistema;
+pub mod spotify;
 pub mod switch;
 
 use crate::edit::Edit;
@@ -64,6 +65,9 @@ pub enum Act {
     App(usize),
     Panel(Panel),
     Media(MediaCmd),
+    Spotify(crate::spotify::Cmd),
+    /// Dispensa o convite do Spotify.
+    SemConvite,
     /// O player na barra.
     Music,
     /// Pula para um verso: milésimos e o número dele.
