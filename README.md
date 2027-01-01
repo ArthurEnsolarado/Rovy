@@ -21,7 +21,9 @@ The program draws these pictures itself, with sample data. The paintings are pub
 
 Made for Windows 11. On Windows 10 the icons and fonts adapt, but the rest is untested there. Download the zip from
 [Releases](https://github.com/ArthurEnsolarado/Rovy/releases), extract it and open `rovy.exe`. It is not digitally
-signed, so Windows may say it does not recognize it. To leave, use **Close Rovy** in the settings: the Windows taskbar
+signed, so Windows may say it does not recognize it. Rovy keeps its own copy in `%LOCALAPPDATA%\Programs\Rovy` and always
+starts from there, so you can delete what you downloaded; opening a newer version updates that copy. To remove it, turn off
+**Start with Windows**, close Rovy and delete that folder. To leave, use **Close Rovy** in the settings: the Windows taskbar
 comes back. YouTube, websites and Spotify use WebView2, which ships with Windows 11.
 
 The language follows Windows. To change it, right-click the empty part of the bar.

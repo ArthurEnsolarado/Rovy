@@ -16,7 +16,9 @@ As imagens são desenhadas pelo próprio programa, com dados de exemplo. As pint
 ## Usar
 
 Feito para o Windows 11. No Windows 10 os ícones e as fontes já se adaptam, mas o resto ainda não foi testado lá. Baixe o zip em [Releases](https://github.com/ArthurEnsolarado/Rovy/releases), extraia e abra o
-`rovy.exe`. Ele não tem assinatura digital, então o Windows pode avisar que não o reconhece. Para sair, use **Fechar Rovy** nas
+`rovy.exe`. Ele não tem assinatura digital, então o Windows pode avisar que não o reconhece. O Rovy guarda uma cópia dele em `%LOCALAPPDATA%\Programs\Rovy` e
+sempre inicia dali, então dá para apagar o que foi baixado; abrir uma versão mais nova atualiza essa cópia. Para remover,
+desligue **Abrir junto com o Windows**, feche o Rovy e apague essa pasta. Para sair, use **Fechar Rovy** nas
 configurações: a barra do Windows volta. YouTube e sites como papel de parede usam o WebView2, que já vem no Windows 11.
 
 Para compilar, com o [Rust](https://rustup.rs) instalado:
@@ -30,7 +32,7 @@ cargo build --release
   `18% de 240`, `timer 10 min`, `foco 25`, `tarefa remédio 22h`, `evento dentista sex 14h`, `desligar`.
 - **Vários monitores**: cada um tem a própria barra e o próprio mostrador, na escala dele. A busca e o Alt+Tab abrem onde está o mouse. Jogo em tela cheia num monitor continua sem barra, mesmo com você usando o outro. Dá para deixar a barra só no principal em Configurar.
 - **Animações**: a pílula clicada cresce e vira o painel, e o painel volta para ela ao fechar. Param todas se "Efeitos de animação" estiver desligado no Windows.
-- **Player** (entre os apps e o centro, quando há música): capa, título, barras que seguem o som dele, pausar e próxima.
+- **Player** (na pílula da hora, quando há música): capa, título ou verso e um medidorzinho que segue o som dele.
   Pare o mouse nele para descer o player inteiro, com a letra acompanhando a voz; clique num verso para pular até ele. Clique nele para prender aberto; clicar fora, Esc ou outro clique fecha.
   A roda do mouse nele muda só o volume da música, sem mexer no resto do PC; a régua e o mudo ficam ao lado dos botões.
   As barras leem só o medidor de volume do Windows: nenhum áudio é gravado. A letra é opcional e vem do LRCLIB, que

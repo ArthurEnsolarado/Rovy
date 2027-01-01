@@ -20,6 +20,7 @@ mod guarda;
 mod idioma;
 mod input;
 mod model;
+mod morada;
 mod papel;
 mod parse;
 mod ritmo;
@@ -120,8 +121,27 @@ fn ole() {
 
 fn run() -> i32 {
     unsafe {
-        let _one = CreateMutexW(None, true, w!("Rovy.unico"));
-        if GetLastError() == ERROR_ALREADY_EXISTS {
+        // `false`: já havia outro aberto
+        let first = || {
+            let one = CreateMutexW(None, true, w!("Rovy.unico"));
+            let taken = GetLastError() == ERROR_ALREADY_EXISTS;
+            if let (true, Ok(h)) = (taken, &one) {
+                let _ = CloseHandle(*h);
+            }
+            (!taken).then_some(one)
+        };
+        let mut one = first();
+        if one.is_none() && morada::render_se() {
+            // a versão antiga está saindo para esta entrar
+            for _ in 0..60 {
+                std::thread::sleep(Duration::from_millis(100));
+                one = first();
+                if one.is_some() {
+                    break;
+                }
+            }
+        }
+        if one.is_none() {
             // Já está aberto: mostra a busca dele, para o clique não parecer ignorado.
             match FindWindowW(w!("Rovy"), None) {
                 Ok(h) => {
@@ -135,6 +155,15 @@ fn run() -> i32 {
                 }
             }
             return 0;
+        }
+        if let Some(at) = morada::mudar() {
+            if let Some(Ok(h)) = one {
+                let _ = CloseHandle(h); // o de lá é que ocupa o lugar
+            }
+            if morada::abrir(&at) {
+                return 0;
+            }
+            let _ = first();
         }
     }
     ole();
