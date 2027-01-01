@@ -476,6 +476,30 @@ impl Gfx {
         unsafe { self.dc.DrawRoundedRectangle(&rr, self.ink(c), w, None) };
     }
 
+    /// Contorno com a luz em diagonal, do canto de cima à esquerda ao de baixo à direita.
+    pub fn sheen(&self, rc: R, rad: f32, w: f32, stops: &[(f32, Col)]) {
+        let rad = rad * self.look.get().round();
+        let k = self.alpha.get();
+        let s: Vec<D2D1_GRADIENT_STOP> = stops
+            .iter()
+            .map(|(p, c)| D2D1_GRADIENT_STOP {
+                position: *p,
+                color: D2D1_COLOR_F { r: c.r, g: c.g, b: c.b, a: c.a * k },
+            })
+            .collect();
+        let rt: &ID2D1RenderTarget = &self.dc;
+        unsafe {
+            let Ok(col) = rt.CreateGradientStopCollection(&s, D2D1_GAMMA_2_2, D2D1_EXTEND_MODE_CLAMP) else { return };
+            let p = D2D1_LINEAR_GRADIENT_BRUSH_PROPERTIES {
+                startPoint: Vector2 { X: rc.x, Y: rc.y },
+                endPoint: Vector2 { X: rc.right(), Y: rc.bottom() },
+            };
+            let Ok(b) = rt.CreateLinearGradientBrush(&p, None, &col) else { return };
+            let rr = D2D1_ROUNDED_RECT { rect: rc.inset(w / 2.0).d2d(), radiusX: rad, radiusY: rad };
+            self.dc.DrawRoundedRectangle(&rr, &b, w, None);
+        }
+    }
+
     /// Abre um buraco transparente (as miniaturas do DWM aparecem por ele).
     /// Troca o que estiver nestes lugares por `c`, mesmo transparente. Todos de uma vez: cada ida e
     /// volta do modo de pintura faz a placa parar.

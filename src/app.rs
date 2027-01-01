@@ -162,7 +162,10 @@ unsafe extern "system" fn wndproc(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LR
                 return LRESULT(0);
             }
             // Sessão terminando: não dá tempo de passar pela fila.
-            WM_ENDSESSION if w.0 != 0 => taskbar::restore(),
+            WM_ENDSESSION if w.0 != 0 => {
+                crate::model::flush(); // depois desta resposta o Windows encerra o programa
+                taskbar::restore();
+            }
             WM_CLOSE | WM_LBUTTONDOWN | WM_LBUTTONUP | WM_RBUTTONUP | WM_MBUTTONUP | WM_MOUSELEAVE | WM_MOUSEWHEEL
             | WM_CHAR | WM_KEYDOWN | WM_TIMER => {
                 push(h, msg, w.0, l.0);
@@ -202,6 +205,45 @@ fn used(h: HWND) {
     });
 }
 
+thread_local!(
+    /// A última janela que veio para a frente, quando, e a ordem de antes dela.
+    static CAME: RefCell<Option<(isize, Instant, Vec<isize>)>> = const { RefCell::new(None) };
+    /// A que a pessoa escolheu aqui e ainda está a caminho, e a ordem que vale quando chegar.
+    static CHOSEN: RefCell<Option<(isize, Instant, Vec<isize>)>> = const { RefCell::new(None) };
+);
+
+/// A pessoa escolheu esta janela: conta como uso já, antes de ela chegar.
+fn choose(h: isize) {
+    used(wins::hwnd(h));
+    CAME.set(None);
+    CHOSEN.set(Some((h, Instant::now(), USED.with_borrow(Vec::clone))));
+}
+
+fn go_to(h: isize) {
+    choose(h);
+    wins::focus(h);
+}
+
+/// Uma janela veio para a frente. Na troca de foco o Windows às vezes passa por outra (a pasta que
+/// estava atrás da que saiu): quem só esteve de passagem não conta como usada.
+fn came(h: HWND, now: Instant) {
+    let chosen = CHOSEN.with_borrow_mut(|c| {
+        let mine = c.as_ref().is_some_and(|c| c.0 == h.0 as isize);
+        let old = c.as_ref().is_some_and(|c| now.duration_since(c.1) > Duration::from_secs(2));
+        if mine || old { c.take().filter(|_| !old) } else { None }
+    });
+    if let Some((.., order)) = chosen {
+        CAME.set(None);
+        return USED.set(order);
+    }
+    let last = CAME.take().filter(|c| c.0 != h.0 as isize);
+    if let Some((.., before)) = last.filter(|c| now.duration_since(c.1) < Duration::from_millis(200)) {
+        USED.set(before);
+    }
+    CAME.set(Some((h.0 as isize, now, USED.with_borrow(Vec::clone))));
+    used(h);
+}
+
 /// Ordena como o Alt+Tab do Windows. Quem ainda não foi usada desde que abrimos fica depois, na
 /// ordem em que estava.
 fn by_use(list: &mut [Win], used: &[isize]) {
@@ -210,7 +252,7 @@ fn by_use(list: &mut [Win], used: &[isize]) {
 
 unsafe extern "system" fn foreground(_: HWINEVENTHOOK, _: u32, h: HWND, _: i32, _: i32, _: u32, _: u32) {
     if !wins::arrumando() {
-        used(h);
+        came(h, Instant::now());
     }
     push(HWND::default(), WM_FOREGROUND, 0, 0);
 }
@@ -1060,7 +1102,8 @@ impl App {
         if self.s[k.i()].dirty && !self.s[k.i()].leaving {
             match k {
                 K::Panel => {
-                    self.s[k.i()].h = self.measure(false, |ui| ui::panels::draw(ui, &self.m, 5000.0, 0.0));
+                    // numa fresta de nada: a altura é a mesma, e o que não se vê não é desenhado
+                    self.s[k.i()].h = self.measure(false, |ui| ui::panels::draw(ui, &self.m, 4.0, 0.0));
                     self.fit(k);
                     let (tall, view) = (self.s[k.i()].h, self.s[k.i()].to.h);
                     let end = (tall - view).max(0.0);
@@ -1439,6 +1482,8 @@ impl App {
             if idle && !moving && !self.s.iter().any(|s| s.shown && (s.dirty || s.flow)) {
                 caixa::step(caixa::PARADO);
                 MsgWaitForMultipleObjectsEx(None, max_wait.as_millis() as u32, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
+                // a espera não é tempo de animação: contada, o primeiro quadro daria um salto
+                self.last_frame = Instant::now();
             }
             caixa::step(caixa::AVISOS);
             // uma enxurrada de avisos não segura o quadro: o resto fica para a próxima volta
@@ -1865,8 +1910,14 @@ impl App {
                 let d = (w >> 16) as i16 as f32 / 120.0;
                 match k {
                     K::Panel => {
-                        self.scroll -= d * if self.m.panel == Panel::Papeis { 140.0 } else { 60.0 };
-                        self.dirty(k);
+                        let walls = self.m.panel == Panel::Papeis;
+                        let end = (self.s[k.i()].h - self.s[k.i()].to.h).max(0.0);
+                        self.scroll = (self.scroll - d * if walls { 140.0 } else { 60.0 }).clamp(0.0, end);
+                        // rolar não muda o tamanho de nada; só perto do fim a galeria busca mais
+                        if walls && end - self.scroll < 700.0 {
+                            self.dirty(k);
+                        }
+                        self.s[k.i()].flow = true;
                     }
                     // em cima do player, só a música; no resto da barra, o PC todo
                     K::Bar(_) | K::Peek if self.on_music(k) => self.step_music(d * 0.04),
@@ -1896,7 +1947,13 @@ impl App {
 
     fn mouse_move(&mut self, k: K, at: (f32, f32)) {
         self.s[k.i()].mouse = Some(at);
-        self.s[k.i()].dirty = true;
+        // nestes, passar o mouse só acende: não há o que medir de novo
+        let still = k == K::Panel && matches!(self.m.panel, Panel::Papeis | Panel::Temas | Panel::Config);
+        if still {
+            self.s[k.i()].flow = true;
+        } else {
+            self.s[k.i()].dirty = true;
+        }
         if let Some((act, from)) = self.s[k.i()].press.clone() {
             if act.slides() {
                 self.slide(k, &act, at.0);
@@ -2523,7 +2580,7 @@ impl App {
                 }
                 self.open(&u)
             }
-            Do::Focus(h) => wins::focus(h),
+            Do::Focus(h) => go_to(h),
             Do::Copy(s) => self.copy(&s, false),
             Do::Run(c) => self.command(c),
             Do::Theme(l) => self.theme(l),
@@ -2788,7 +2845,7 @@ impl App {
                         self.came_from = 0;
                         self.dismiss();
                         if self.live {
-                            wins::focus(w);
+                            go_to(w);
                         }
                     }
                 };
@@ -3087,7 +3144,7 @@ impl App {
             Act::Focus(h) => {
                 self.came_from = 0;
                 self.dismiss();
-                wins::focus(h);
+                go_to(h);
             }
             Act::Close(h) => {
                 if self.live {
@@ -3513,8 +3570,8 @@ impl App {
             }
             [one] if *one == fg => _ = wins::minimize(*one),
             // já na frente: passa para a próxima janela do mesmo app
-            all if all.contains(&fg) => wins::focus(all[all.len() - 1]),
-            all => wins::focus(all[0]),
+            all if all.contains(&fg) => go_to(all[all.len() - 1]),
+            all => go_to(all[0]),
         }
     }
 
@@ -3572,8 +3629,7 @@ impl App {
                 self.hide(K::Switch);
                 if let (2, Some(h), true) = (what, cur, self.live) {
                     self.heading = Some((h, Instant::now()));
-                    used(wins::hwnd(h));
-                    wins::focus(h);
+                    go_to(h);
                 }
                 return;
             }
@@ -4498,6 +4554,7 @@ impl App {
         if self.unsaved {
             self.m.cfg.save();
         }
+        crate::model::flush(); // antes de tudo: num desligamento o Windows dá poucos segundos
         for k in FLOATS {
             self.vanish(k);
         }
@@ -4569,6 +4626,19 @@ mod order_tests {
         assert_eq!(order(&list), [discord, roblox, google, 104], "o escolhido vai para a frente");
         used(wins::hwnd(roblox));
         assert_eq!(order(&list), [roblox, discord, google, 104], "um Alt+Tab rápido alterna entre os dois");
+        // do Roblox para o Google, e o Windows passa pelo Discord no caminho
+        let (t, ms) = (Instant::now(), Duration::from_millis);
+        came(wins::hwnd(discord), t);
+        came(wins::hwnd(google), t + ms(60));
+        assert_eq!(order(&list), [google, roblox, discord, 104], "quem só passou não conta");
+        came(wins::hwnd(discord), t + ms(2000));
+        came(wins::hwnd(roblox), t + ms(3000));
+        assert_eq!(order(&list), [roblox, discord, google, 104], "quem ficou na frente conta");
+        // escolhida aqui, mas demorou a chegar: um jogo saindo da tela cheia
+        choose(google);
+        came(wins::hwnd(discord), Instant::now());
+        came(wins::hwnd(google), Instant::now() + ms(900));
+        assert_eq!(order(&list), [google, roblox, discord, 104], "nem quando a troca demora");
     }
 }
 
@@ -4865,6 +4935,23 @@ pub fn selftest(a: &mut App) -> Vec<String> {
     let (to, at) = (a.scroll, a.scroll_at);
     run(a, 900);
     check(to == 0.0 || (at < to && a.scroll_at == a.scroll), "a rolagem desliza e chega");
+    // parada há tempo, a roda chega no meio da espera, como na vida real
+    (a.scroll, a.scroll_at) = (0.0, 0.0);
+    run(a, 100);
+    let h = a.s[K::Panel.i()].hwnd.0 as isize;
+    std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(90));
+        let _ = unsafe {
+            PostMessageW(Some(wins::hwnd(h)), WM_MOUSEWHEEL, WPARAM((-240i16 as u16 as usize) << 16), LPARAM(0))
+        };
+    });
+    let end = Instant::now() + Duration::from_secs(2);
+    while a.scroll == 0.0 && Instant::now() < end {
+        a.turn(Duration::from_millis(400));
+    }
+    a.turn(Duration::ZERO);
+    check(a.scroll > 60.0 && a.scroll_at < a.scroll * 0.45, "e sai do lugar devagar, sem salto no primeiro quadro");
+    run(a, 600);
     let end = Instant::now() + Duration::from_secs(4);
     let mut still = 0;
     while Instant::now() < end && still < 5 {
@@ -5201,6 +5288,18 @@ pub fn selftest(a: &mut App) -> Vec<String> {
     let next = |n: usize| a.s[K::Dial(n).i()].hits.iter().any(|h| h.act == Act::Media(MediaCmd::Next));
     check(next(2) && !next(0), "o player entra só no mostrador do monitor em que não cabe na barra");
     check(inside(0) && inside(2), "e nenhum dos dois mostradores corta o que tem dentro");
+    // tudo cheio num monitor baixo: entra o que cabe, e nada fica para fora da tela
+    let (rc, st) = (a.mons[2].rc, a.m.st.clone());
+    a.mons[2].rc.bottom = rc.top + (864.0 * a.mons[2].scale) as i32;
+    a.m.st.stash = (0..6).map(|i| format!("C:\\x\\{i}.txt")).collect();
+    a.m.st.todos = (0..6).map(|i| Todo { text: format!("t{i}"), ..Default::default() }).collect();
+    let note = |id| Notif { id, app: "App".into(), title: "Oi".into(), body: "texto".into() };
+    a.m.notifs = (0..3).map(note).collect();
+    a.measure_dial(2);
+    let (tall, screen) = (a.mons[2].dial_to, a.mons[2].size().1);
+    check(tall > screen * 0.7 && tall <= screen, "mostrador cheio cabe num monitor baixo");
+    a.m.notifs.clear();
+    (a.mons[2].rc, a.m.st) = (rc, st);
     a.news(Msg::Media(None));
     a.set_dial(0, false);
     a.act(K::Bar(2), Act::Launcher);
@@ -5277,6 +5376,28 @@ pub fn selftest(a: &mut App) -> Vec<String> {
             a.vanish(k);
         }
     }
+    // rolar só redesenha; medir tudo de novo a cada quadro é o que fazia a rolagem engasgar
+    a.open_panel(Panel::Temas, 900.0);
+    run(a, 700);
+    let mut cost = |again: bool| {
+        let mut t: Vec<f64> = Vec::new();
+        for i in 0..60 {
+            a.scroll_at = i as f32 * 8.0;
+            a.scroll = a.scroll_at;
+            a.s[K::Panel.i()].dirty = again;
+            let t0 = Instant::now();
+            a.paint(K::Panel);
+            t.push(t0.elapsed().as_secs_f64() * 1e3);
+        }
+        t.sort_by(f64::total_cmp);
+        (t[30], t[57])
+    };
+    let (only, both) = (cost(false), cost(true));
+    println!(
+        "       rolar em Temas: {:.1} ms no meio, {:.1} ms no p95; medindo junto: {:.1} e {:.1}",
+        only.0, only.1, both.0, both.1
+    );
+    a.vanish(K::Panel);
     if let Ok(dir) = std::env::var("ROVY_FILME") {
         film(a, &dir);
     }

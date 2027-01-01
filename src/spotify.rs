@@ -14,6 +14,7 @@ use crate::parse::clean;
 use crate::services::{Http, Msg, Out, esc};
 use crate::tf;
 use serde_json::{Value, json};
+use std::collections::VecDeque;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::process::{Child, Command, Stdio};
@@ -119,7 +120,13 @@ fn item(v: &Value) -> Option<Item> {
     let uri = v["uri"].as_str().filter(|u| uri_certa(u))?.to_string();
     let lista = !uri.starts_with("spotify:track:") && !uri.starts_with("spotify:episode:");
     let nomes: Vec<&str> = v["artists"].as_array().into_iter().flatten().filter_map(|a| a["name"].as_str()).collect();
-    let sub = if lista { v["owner"]["display_name"].as_str().unwrap_or("").to_string() } else { nomes.join(", ") };
+    let sub = if lista {
+        v["owner"]["display_name"].as_str().unwrap_or("").to_string()
+    } else if nomes.is_empty() {
+        v["show"]["name"].as_str().unwrap_or("").to_string() // podcast
+    } else {
+        nomes.join(", ")
+    };
     let nome = clean(v["name"].as_str()?, 120);
     (!nome.is_empty()).then(|| Item { uri, nome, sub: clean(&sub, 120), lista })
 }
@@ -228,7 +235,8 @@ fn atender(mut s: TcpStream, estado: &str) -> Option<Result<String, String>> {
 }
 
 /// Abre o login no navegador e espera a volta, por até 4 minutos.
-fn entrar(h: &Http, conta: &str, rx: &Receiver<Cmd>) -> Result<Value, String> {
+/// O que chegar nesse meio tempo (o painel fechou, trocaram o Client ID) fica em `later`.
+fn entrar(h: &Http, conta: &str, rx: &Receiver<Cmd>, later: &mut VecDeque<Cmd>) -> Result<Value, String> {
     let ears = TcpListener::bind("127.0.0.1:8898").or_else(|_| TcpListener::bind("127.0.0.1:0"));
     let ears = ears.map_err(|_| tr("Não deu para esperar o login neste PC"))?;
     let port = ears.local_addr().map_err(|e| e.to_string())?.port();
@@ -248,8 +256,11 @@ fn entrar(h: &Http, conta: &str, rx: &Receiver<Cmd>) -> Result<Value, String> {
         if Instant::now() > end {
             return Err(tr("O login demorou demais. Tente de novo.").into());
         }
-        if rx.try_iter().any(|c| c == Cmd::Sair) {
-            return Err(String::new());
+        for c in rx.try_iter() {
+            if c == Cmd::Sair {
+                return Err(String::new());
+            }
+            later.push_back(c);
         }
         match ears.accept() {
             Ok((s, _)) => {
@@ -435,7 +446,14 @@ impl Conta {
         self.ap = None;
         (self.renova, self.acesso) = (String::new(), String::new());
         let _ = std::fs::remove_file(onde());
-        let _ = std::fs::remove_dir_all(home().join("spotify"));
+        // o navegador embutido demora a soltar os arquivos, e a sessão da conta não pode sobrar
+        let dir = home().join("spotify");
+        for _ in 0..20 {
+            if std::fs::remove_dir_all(&dir).is_ok() || !dir.exists() {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(150));
+        }
         self.t = Tela::default();
     }
 
@@ -532,7 +550,7 @@ impl Conta {
 
     /// O que está tocando, em que aparelho, e se está curtida.
     fn olhar(&mut self) -> Feito<()> {
-        let (_, v) = self.pede("GET", "/me/player", None)?;
+        let (_, v) = self.pede("GET", "/me/player?additional_types=episode", None)?;
         let was = self.t.faixa.as_ref().map(|f| f.uri.clone());
         self.t.faixa = item(&v["item"]);
         self.t.tocando = v["is_playing"] == true;
@@ -639,14 +657,14 @@ impl Conta {
         Ok(())
     }
 
-    fn login(&mut self, rx: &Receiver<Cmd>) {
+    fn login(&mut self, rx: &Receiver<Cmd>, later: &mut VecDeque<Cmd>) {
         self.negado = 0;
         if !id_certo(&self.conta) {
             return;
         }
         self.t = Tela { fase: Fase::Entrando, ..Default::default() };
         self.mostra();
-        let r = entrar(&self.h, &self.conta, rx).and_then(|v| {
+        let r = entrar(&self.h, &self.conta, rx, later).and_then(|v| {
             self.renova.clear();
             self.chaves(&v)
                 .filter(|_| !self.renova.is_empty())
@@ -679,11 +697,11 @@ pub fn dono(rx: Receiver<Cmd>, out: Out) {
         t: Tela::default(),
     };
     let (mut open, mut seen) = (false, now);
-    let mut later = None;
+    let mut later = VecDeque::new();
     loop {
         // com o painel fechado e sem tocar aqui, este serviço dorme
         let nap = if c.ap.is_some() || open && c.t.fase == Fase::Dentro { 400 } else { 3_600_000 };
-        let next = later.take().map_or_else(|| rx.recv_timeout(Duration::from_millis(nap)), Ok);
+        let next = later.pop_front().map_or_else(|| rx.recv_timeout(Duration::from_millis(nap)), Ok);
         let mut cmd = match next {
             Ok(m) => Some(m),
             Err(RecvTimeoutError::Timeout) => None,
@@ -700,7 +718,7 @@ pub fn dono(rx: Receiver<Cmd>, out: Out) {
                 match m {
                     Cmd::Volume(n) => *v = n,
                     m => {
-                        later = Some(m);
+                        later.push_back(m);
                         break;
                     }
                 }
@@ -718,7 +736,7 @@ pub fn dono(rx: Receiver<Cmd>, out: Out) {
                     c.conta = id;
                 }
             }
-            Some(Cmd::Ligar) => c.login(&rx),
+            Some(Cmd::Ligar) => c.login(&rx, &mut later),
             Some(Cmd::Sair) => {
                 c.sair();
                 c.mostra();

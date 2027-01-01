@@ -395,6 +395,12 @@ fn opened(ui: &mut Ui, m: &Model) -> f32 {
     // as que têm hora vêm antes, da mais próxima para a mais distante
     todos.sort_by_key(|t| t.1.at.unwrap_or(chrono::NaiveDateTime::MAX));
     todos.truncate(3);
+    // numa tela baixa entra o que couber: o que passasse do fim não teria como ser visto
+    let (floor, row) = (ui.screen.1 - 24.0, 28.0);
+    let mut left = ((floor - y - 21.0 - if other { row } else { 0.0 }) / row).max(0.0) as usize;
+    let next: Vec<_> = next.into_iter().take(left).collect();
+    left -= next.len();
+    todos.truncate(left);
     if other || !next.is_empty() || !todos.is_empty() {
         rule(&mut y);
         if other {
@@ -422,9 +428,10 @@ fn opened(ui: &mut Ui, m: &Model) -> f32 {
         y += 8.0;
     }
 
-    if !m.st.stash.is_empty() {
+    let left = ((floor - y - 21.0) / row).max(0.0) as usize;
+    if !m.st.stash.is_empty() && left > 0 {
         rule(&mut y);
-        for (i, s) in m.st.stash.iter().enumerate().rev().take(4) {
+        for (i, s) in m.st.stash.iter().enumerate().rev().take(left.min(4)) {
             let name = s.rsplit('\\').next().unwrap_or(s);
             ui.row(r(PAD - 8.0, y - 3.0, W - 18.0, 26.0), Act::Stash(i), tf!("Abrir ou arrastar {}", name));
             g.icon('\u{E8A5}', r(PAD, y, 20.0, 20.0), 15.0, p.muted);
@@ -435,9 +442,10 @@ fn opened(ui: &mut Ui, m: &Model) -> f32 {
         y += 8.0;
     }
 
-    if !m.notifs.is_empty() {
+    let left = ((floor - y - 13.0) / 44.0).max(0.0) as usize;
+    if !m.notifs.is_empty() && left > 0 {
         rule(&mut y);
-        for n in m.notifs.iter().take(3) {
+        for n in m.notifs.iter().take(left.min(3)) {
             let head =
                 if n.title.is_empty() || n.title == n.app { n.app.clone() } else { format!("{}: {}", n.app, n.title) };
             g.text(&head, r(PAD, y, W, 18.0), txt(13.0).bold(), p.text, Al::L);

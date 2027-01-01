@@ -7,7 +7,7 @@ Set-Location $PSScriptRoot
 (Get-Process -Id $PID).PriorityClass = 'BelowNormal'
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
 $clock = [Diagnostics.Stopwatch]::StartNew()
-$log = cmd /c "cargo build $(if ($Release) { '--release' }) -j 6 --color never 2>&1 && cargo test --no-run -j 6 --color never 2>&1"
+$log = cmd /c "cargo build $(if ($Release) { '--release' }) -j 2 --color never 2>&1 && cargo test --no-run -j 2 --color never 2>&1"
 $built = $LASTEXITCODE
 $show = $false
 $log | ForEach-Object { if ($_ -match '^(error|warning)') { $show = $_ -notmatch 'generated \d+ warn' }; if ($show) { $_ } } | Select-Object -First 120

@@ -78,22 +78,29 @@ fn screens(ui: &mut Ui, m: &Model, y: f32) {
             0.0
         };
         let k = ui.ease(id(("mesa", i)), 0.0, f32::from(u8::from(on && many)), 16.0).max(heat * 0.5);
+        if many {
+            // as que não vão receber o papel recuam
+            g.rect(rc, 6.0, Col { a: 0.5 * (1.0 - k), ..p.bg });
+        }
         if k > 0.0 {
-            g.fade(k, || g.stroke(rc.inset(-2.0), 8.0, p.accent, 2.0));
+            // solto da imagem: colado nela, um anel escuro some num papel escuro
+            g.fade(k, || g.stroke(rc.inset(-6.0), 10.0, p.accent, 3.0));
         }
         if many || own.is_some() {
             let tag = r(rc.x + 5.0, rc.bottom() - 23.0, if own.is_some() && many { 34.0 } else { 18.0 }, 18.0);
-            g.rect(tag, 5.0, Col { a: 0.88, ..p.bg });
+            let sure = if on && many { 1.0 } else { 0.0 };
+            g.rect(tag, 5.0, Col { a: 0.88, ..p.bg }.mix(p.accent, sure));
+            let ink = p.text.mix(p.on_accent, sure);
             if many {
-                g.text(&format!("{}", i + 1), R { w: 18.0, ..tag }, txt(12.0).bold(), p.text, Al::C);
+                g.text(&format!("{}", i + 1), R { w: 18.0, ..tag }, txt(12.0).bold(), ink, Al::C);
             }
             if own.is_some() {
-                g.icon('\u{E768}', r(tag.right() - 18.0, tag.y, 18.0, 18.0), 9.0, p.text);
+                g.icon('\u{E768}', r(tag.right() - 18.0, tag.y, 18.0, 18.0), 9.0, ink);
             }
         }
-        x += rc.w + 10.0;
+        x += rc.w + 18.0;
     }
-    x += 8.0;
+
     if many {
         let say = match w.at {
             Onde::Todos => tr("O próximo papel entra em todas as telas").into(),

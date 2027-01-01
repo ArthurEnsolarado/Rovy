@@ -443,22 +443,31 @@ impl<'a> Ui<'a> {
                 g.stroke(rc.inset(1.0), rad - 1.0, a(WHITE, 0.13), 1.0);
             }
             Look::Liquido => {
-                // a borda é uma lente: mostra o papel ampliado, e o miolo mostra como é
-                if let (Some(b), true) = (self.blur, h > 24.0) {
-                    let (cx, cy, k) = (rc.x + rc.w / 2.0, rc.y + rc.h / 2.0, 0.72);
-                    let (x, y) = (-self.at.0 - cx, -self.at.1 - cy);
-                    g.window(b, r(cx + x * k, cy + y * k, self.screen.0 * k, self.screen.1 * k), rc, rad);
-                    g.rect(rc, rad, a(p.bg, self.skin.glass * 0.75));
+                // a beirada é uma lente: o papel entorta nela e chega ao miolo já como é, sem degrau
+                match self.blur {
+                    Some(b) => {
+                        let (cx, cy) = (rc.x + rc.w / 2.0, rc.y + rc.h / 2.0);
+                        let (x, y) = (-self.at.0 - cx, -self.at.1 - cy);
+                        let (n, deep) = (6, (h * 0.22).min(13.0));
+                        for i in 0..=n {
+                            let t = i as f32 / n as f32;
+                            let k = 1.0 - 34.0 * (1.0 - t).powi(2) / (rc.w.max(rc.h) / 2.0).max(68.0);
+                            let whole = r(cx + x * k, cy + y * k, self.screen.0 * k, self.screen.1 * k);
+                            let round = (rad - deep * t / Look::Liquido.round()).max(0.0);
+                            g.window(b, whole, rc.inset(deep * t), round);
+                        }
+                        // uma tinta só por cima de tudo: é ela que faz a lente não virar moldura
+                        g.rect(rc, rad, a(p.bg, self.skin.glass));
+                    }
+                    None => g.rect(rc, rad, p.bg),
                 }
-                self.pane(rc.inset(3.5), rad - 2.0);
-                let stops = [(0.0, a(WHITE, 0.42)), (shine * 0.6, a(WHITE, 0.10)), (1.0, a(WHITE, 0.16))];
+                let stops = [(0.0, a(WHITE, 0.20)), (shine * 0.6, a(WHITE, 0.05)), (1.0, a(WHITE, 0.08))];
                 g.grad(rc, rad, top, rc.bottom(), &stops);
-                g.stroke(rc, rad, a(BLACK, 0.16), 1.0);
-                // a luz vem de cima e sai fraca por baixo
-                g.stroke(rc.inset(1.0), rad - 1.0, a(WHITE, 0.45), 1.2);
-                g.clip(r(rc.x, rc.y, rc.w, (h * 0.5).min(40.0) + top - rc.y), || {
-                    g.stroke(rc.inset(1.0), rad - 1.0, a(WHITE, 0.85), 1.2)
-                });
+                g.stroke(rc, rad, a(BLACK, 0.07), 1.0);
+                // o fio de luz acende em dois cantos opostos e quase some entre eles
+                let lit =
+                    [(0.0, a(WHITE, 0.90)), (0.28, a(WHITE, 0.24)), (0.72, a(WHITE, 0.16)), (1.0, a(WHITE, 0.70))];
+                g.sheen(rc.inset(0.5), rad, 1.0, &lit);
             }
             Look::Classico => {
                 g.rect(rc, 0.0, p.bg);
@@ -531,7 +540,7 @@ impl<'a> Ui<'a> {
             Look::Liquido => {
                 g.rect(rc, rad, c);
                 g.grad(rc, rad, rc.y, rc.bottom(), &[(0.0, a(WHITE, 0.30)), (0.5, a(WHITE, 0.0))]);
-                return g.stroke(rc, rad, a(WHITE, 0.55), 1.0);
+                return g.stroke(rc, rad, a(WHITE, 0.28), 1.0);
             }
             _ => {}
         }

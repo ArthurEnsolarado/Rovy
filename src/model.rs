@@ -12,7 +12,8 @@ use chrono::{DateTime, Datelike, Duration as Days, Local, NaiveDate, NaiveDateTi
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::path::PathBuf;
-use std::sync::Arc;
+use std::sync::mpsc::{Sender, channel};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 pub fn home() -> PathBuf {
@@ -208,6 +209,7 @@ pub struct State {
 }
 
 fn load<T: Default>(file: &str, parse: impl Fn(&str) -> Option<T>) -> T {
+    flush();
     let path = home().join(file);
     // Nossos arquivos têm poucos KB; um de 1 GB no lugar deles não vai para a memória.
     if std::fs::metadata(&path).is_ok_and(|m| m.len() > 16 << 20) {
@@ -223,13 +225,54 @@ fn load<T: Default>(file: &str, parse: impl Fn(&str) -> Option<T>) -> T {
     })
 }
 
-fn save(file: &str, text: String) {
-    let path = home().join(file);
+/// Grava e só então troca de nome, já com tudo no disco: se a luz cair no meio, fica o arquivo antigo.
+fn write(path: &std::path::Path, text: &str) -> std::io::Result<()> {
+    use std::io::Write;
     let tmp = path.with_extension("tmp");
-    let _ = std::fs::create_dir_all(home());
-    if std::fs::write(&tmp, text).is_ok() {
-        let _ = std::fs::rename(tmp, path);
+    if let Some(d) = path.parent() {
+        std::fs::create_dir_all(d)?;
     }
+    let mut f = std::fs::File::create(&tmp)?;
+    f.write_all(text.as_bytes())?;
+    f.sync_all()?;
+    drop(f);
+    std::fs::rename(tmp, path)
+}
+
+enum Job {
+    Write(PathBuf, String),
+    Tell(Sender<()>),
+}
+
+/// Quem grava é uma thread só dela, na ordem dos pedidos: disco lento não segura a interface.
+fn disk(j: Job) {
+    static LINE: OnceLock<Mutex<Sender<Job>>> = OnceLock::new();
+    let line = LINE.get_or_init(|| {
+        let (tx, rx) = channel();
+        std::thread::spawn(move || {
+            for j in rx {
+                match j {
+                    Job::Write(p, t) => _ = write(&p, &t),
+                    Job::Tell(tx) => _ = tx.send(()),
+                }
+            }
+        });
+        Mutex::new(tx)
+    });
+    if let Ok(tx) = line.lock() {
+        let _ = tx.send(j);
+    }
+}
+
+/// Espera o que falta gravar, mas não para sempre.
+pub fn flush() {
+    let (tx, rx) = channel();
+    disk(Job::Tell(tx));
+    let _ = rx.recv_timeout(Duration::from_secs(5));
+}
+
+fn save(file: &str, text: String) {
+    disk(Job::Write(home().join(file), text));
 }
 
 fn json<T: DeserializeOwned>(s: &str) -> Option<T> {
@@ -944,7 +987,26 @@ impl Model {
     }
 
     pub fn skin_for(&self, look: Look) -> Skin {
-        Skin::new(look, self.photo, self.blur.as_ref().map(|b| b.px.as_slice()).unwrap_or(&[]), self.cfg.vidro())
+        // a conta passa por todos os pontos do papel: uma vez por tema basta, não uma por quadro
+        type Made = (Option<Arc<Img>>, Palette, Option<crate::theme::Col>, Vec<(Look, Skin)>);
+        thread_local!(static MADE: std::cell::RefCell<Option<Made>> = const { std::cell::RefCell::new(None) });
+        let cor = self.cfg.vidro();
+        let same = |b: &Option<Arc<Img>>| match (b, &self.blur) {
+            (Some(a), Some(b)) => Arc::ptr_eq(a, b),
+            (a, b) => a.is_none() && b.is_none(),
+        };
+        MADE.with_borrow_mut(|c| {
+            if !c.as_ref().is_some_and(|c| same(&c.0) && c.1 == self.photo && c.2 == cor) {
+                *c = Some((self.blur.clone(), self.photo, cor, vec![]));
+            }
+            let known = c.as_ref().and_then(|c| c.3.iter().find(|s| s.0 == look)).map(|s| s.1);
+            known.unwrap_or_else(|| {
+                let px = self.blur.as_ref().map(|b| b.px.as_slice()).unwrap_or(&[]);
+                let s = Skin::new(look, self.photo, px, cor);
+                c.iter_mut().for_each(|c| c.3.push((look, s)));
+                s
+            })
+        })
     }
 
     /// Eventos de um dia; o `usize` é o índice em `st.events` quando dá para apagar.

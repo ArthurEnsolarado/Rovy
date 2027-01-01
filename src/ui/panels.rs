@@ -40,7 +40,7 @@ pub fn draw(ui: &mut Ui, m: &Model, h: f32, scroll: f32) -> f32 {
                 Panel::Github => github(ui, m),
                 Panel::Rapido => rapido(ui, m),
                 Panel::Config => config(ui, m),
-                Panel::Temas => temas(ui, m),
+                Panel::Temas => temas(ui, m, h, scroll),
                 Panel::Papeis => super::gallery::draw(ui, m, h, scroll),
                 Panel::Bandeja => bandeja(ui, m),
                 Panel::Spotify => super::spotify::draw(ui, m),
@@ -683,7 +683,7 @@ fn vidro(ui: &mut Ui, m: &Model, y: f32) -> f32 {
     y + 28.0 + 2.0 * (28.0 + gap) + 10.0
 }
 
-fn temas(ui: &mut Ui, m: &Model) -> f32 {
+fn temas(ui: &mut Ui, m: &Model, h: f32, scroll: f32) -> f32 {
     let (g, p) = (ui.g, ui.p);
     let mut y = title(ui, tr("Temas"));
     if m.cfg.tema.glass() {
@@ -695,6 +695,9 @@ fn temas(ui: &mut Ui, m: &Model) -> f32 {
         let on = m.cfg.tema == look;
         let hot = ui.hit(r(x, cy, cw, ch + 24.0), Act::Theme(look), tf!("Usar o tema {}", look.name()));
         let card = r(x, cy, cw, ch);
+        if card.bottom() + 32.0 < scroll || card.y > scroll + h {
+            continue; // fora da vista
+        }
         let skin = m.skin_for(look);
         g.clip(card, || {
             let mine = g.set_look(look);

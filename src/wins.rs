@@ -177,25 +177,56 @@ pub fn icon_key(exe: &str) -> String {
     owner(exe).map(|p| key(&p.id, &p.exe)).unwrap_or_else(|| if exe.is_empty() { String::new() } else { key("", exe) })
 }
 
-/// Um nome que gente entende, no lugar do nome do arquivo.
-pub fn friendly(exe: &str) -> String {
-    static KNOWN: LazyLock<Mutex<HashMap<String, String>>> = LazyLock::new(Default::default);
+/// Nomes já lidos dos arquivos. Vazio por dentro: alguém está lendo.
+static KNOWN: LazyLock<Mutex<HashMap<String, Option<String>>>> = LazyLock::new(Default::default);
+
+/// O nome que se sabe sem abrir o arquivo.
+fn handy(exe: &str) -> Option<String> {
     if let Some(p) = owner(exe) {
-        return p.name;
+        return Some(p.name);
     }
-    let raw = stem(exe);
-    match raw.to_lowercase().as_str() {
-        "svchost" => return tr("Serviços do Windows").into(),
-        "system" => return tr("Sistema").into(),
-        "registry" => return tr("Registro").into(),
-        r if r.starts_with("rovy") => return "Rovy".into(),
-        _ => {}
+    match stem(exe).to_lowercase().as_str() {
+        "svchost" => Some(tr("Serviços do Windows").into()),
+        "system" => Some(tr("Sistema").into()),
+        "registry" => Some(tr("Registro").into()),
+        r if r.starts_with("rovy") => Some("Rovy".into()),
+        _ => KNOWN.lock().ok()?.get(exe)?.clone(),
     }
-    let Ok(mut known) = KNOWN.lock() else { return raw };
-    if known.len() > 2000 {
-        known.clear();
+}
+
+/// Um nome que gente entende, no lugar do nome do arquivo. Pode esperar o disco: um HD dormindo
+/// leva segundos para acordar, e ninguém fica preso na trava enquanto isso.
+pub fn friendly(exe: &str) -> String {
+    handy(exe).unwrap_or_else(|| {
+        let n = description(exe).unwrap_or_else(|| stem(exe));
+        if let Ok(mut known) = KNOWN.lock() {
+            if known.len() > 2000 {
+                known.clear();
+            }
+            known.insert(exe.into(), Some(n.clone()));
+        }
+        n
+    })
+}
+
+/// O mesmo, para a interface: responde na hora com o nome do arquivo e, no tique seguinte, o bom.
+fn friendly_soon(exe: &str) -> String {
+    static LINE: OnceLock<Mutex<Sender<String>>> = OnceLock::new();
+    if let Some(n) = handy(exe) {
+        return n;
     }
-    known.entry(exe.to_string()).or_insert_with(|| description(exe).unwrap_or(raw)).clone()
+    let ask = KNOWN.lock().is_ok_and(|mut k| !k.contains_key(exe) && k.insert(exe.into(), None).is_none());
+    if ask {
+        let line = LINE.get_or_init(|| {
+            let (tx, rx) = channel::<String>();
+            std::thread::spawn(move || rx.into_iter().for_each(|e| _ = friendly(&e)));
+            Mutex::new(tx)
+        });
+        if let Ok(tx) = line.lock() {
+            let _ = tx.send(exe.into());
+        }
+    }
+    stem(exe)
 }
 
 /// (aumid, exe) de uma janela, com cache: a resposta não muda enquanto ela existe.
@@ -268,7 +299,7 @@ pub fn list() -> Vec<Win> {
             let loan = aumid.is_empty() && lends(&exe);
             Win {
                 hwnd: h.0 as isize,
-                app: if hosted || secret || loan { title.clone() } else { friendly(&exe) },
+                app: if hosted || secret || loan { title.clone() } else { friendly_soon(&exe) },
                 key: match () {
                     _ if loan => key(&format!("#{}", pid_of(h)), &exe),
                     _ if secret && aumid.is_empty() => key(&title, ""),
@@ -449,7 +480,7 @@ impl Monte {
             let list = self.list.clone();
             VOLTANDO.fetch_add(1, Relaxed);
             std::thread::spawn(move || {
-                put_back(&list, &tops, &stop);
+                crate::guarda::hold(|| put_back(&list, &tops, &stop));
                 std::thread::sleep(std::time::Duration::from_millis(150)); // os últimos avisos de foco
                 VOLTANDO.fetch_sub(1, Relaxed);
             });
@@ -839,6 +870,14 @@ mod tests {
         let n = friendly(r"C:\Windows\explorer.exe");
         assert!(n.contains("Windows") && n != "Explorer", "{n}");
         assert_eq!(friendly(r"C:\nao\existe\coisa.exe"), "Coisa");
+    }
+
+    #[test]
+    fn a_interface_nao_espera_o_disco_pelo_nome() {
+        let exe = r"C:\Windows\regedit.exe";
+        assert_eq!(friendly_soon(exe), stem(exe), "a primeira resposta vem sem abrir o arquivo");
+        let good = friendly(exe);
+        assert!(good != stem(exe) && friendly_soon(exe) == good, "{good}");
     }
 
     #[test]
