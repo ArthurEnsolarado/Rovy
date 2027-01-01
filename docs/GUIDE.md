@@ -11,8 +11,8 @@
 2. Right-click the zip, choose **Extract All** and open the extracted folder.
 3. Open `rovy.exe`. Rovy has no digital signature, so Windows may show **Windows protected your PC**. If you downloaded it
    from the page above and want to go on, click **More info**, then **Run anyway**.
-4. The bar appears at the top of the screen. To have it every day, right-click an empty part of the bar and turn on
-   **General → Start with Windows**.
+4. The bar appears at the top of the screen. To have it every day, right-click an empty part of the bar, choose
+   **Rovy settings** and turn on **General → Start with Windows**.
 
 ![General settings](guia/en/geral.png)
 
@@ -33,7 +33,7 @@ Get-FileHash .\Rovy-*-windows-x64.zip
 | Do this | And |
 |---|---|
 | Click the cat | search opens |
-| Right-click the cat | shortcuts to Windows tools |
+| Right-click the cat or an empty part of the bar | shortcuts to Windows tools and **Rovy settings** |
 | Rest the mouse on an app | live previews of its windows |
 | Right-click an app | see its windows, pin or unpin it |
 | Middle-click an app | open another window |
@@ -53,7 +53,7 @@ the desktop. The mouse wheel over the bar changes the volume.
 
 ![Calendar, weather, timer and controls](guia/en/paineis.png)
 
-Choose the gauges by right-clicking an empty part of the bar, in **Bar**.
+Choose the gauges in **Rovy settings → Bar**.
 
 ## Search
 
@@ -65,7 +65,7 @@ It also understands `18% of 240`, `timer 10 min`, `focus 25`, `todo medicine 10p
 
 ## Wallpapers
 
-1. Right-click an empty part of the bar and, in **Appearance**, click **Choose** next to Wallpapers.
+1. Open **Rovy settings** and, in **Appearance**, click **Choose** next to Wallpapers.
 2. Pick a category or type what you want in the search field.
 3. On the small screens at the top, click one to change only that monitor. **All screens** changes every one.
 4. Click a picture. Rovy downloads the original and applies it.
@@ -86,7 +86,7 @@ It pauses when nobody can see it or during a full-screen game. **Turn off** brin
 
 ## Themes
 
-Right-click an empty part of the bar. In **Appearance**, click a look: it changes at once.
+Open **Rovy settings**. In **Appearance**, click a look: it changes at once.
 
 ![Themes](guia/en/aparencia.png)
 
@@ -113,7 +113,7 @@ its window, open its folder or end it.
 
 **Remove:**
 
-1. In **Settings → General**, turn off **Start with Windows**.
+1. In **Rovy settings → General**, turn off **Start with Windows**.
 2. Click **Close Rovy**. The Windows taskbar comes back.
 3. Delete the folder `%LOCALAPPDATA%\Programs\Rovy` and the Rovy shortcut in the Start menu.
 4. Your settings and saved wallpapers are in `%APPDATA%\Rovy`. Delete that folder too if you do not want them.

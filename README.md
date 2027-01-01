@@ -30,7 +30,7 @@ starts from there, so you can delete what you downloaded; opening a newer versio
 **Start with Windows**, close Rovy and delete that folder. To leave, use **Close Rovy** in the settings: the Windows taskbar
 comes back. YouTube, websites and Spotify use WebView2, which ships with Windows 11.
 
-The language follows Windows. To change it, right-click the empty part of the bar.
+The language follows Windows. To change it, right-click the empty part of the bar and choose **Rovy settings**.
 
 To build it, with [Rust](https://rustup.rs) installed:
 

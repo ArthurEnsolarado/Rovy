@@ -60,7 +60,7 @@ cargo build --release
 - **Barra cheia**: os instrumentos que não cabem ficam em `+N`. O canto direito da tela mostra a área de trabalho.
 - **Fixados**: na primeira vez a barra começa com os do Windows. Para mudar, clique direito num app da barra ou da busca.
 - **Barra**: clique direito num app mostra as janelas dele e fixa; clique do meio abre outra janela;
-  a roda do mouse muda o volume; clique direito no vazio abre a configuração.
+  a roda do mouse muda o volume; clique direito no vazio abre os atalhos e o **Configurar o Rovy**.
 
 Com um programa aberto como administrador na frente, o Windows não entrega o teclado a apps comuns:
 a tecla Win e o Alt+Tab voltam a ser os do Windows, e a busca pede um clique antes de digitar.
@@ -69,7 +69,7 @@ Em tela cheia (jogos, vídeo) a barra some. A tecla Win traz ela de volta junto 
 
 ## Temas e papéis de parede
 
-Clique direito na barra, depois **Tema**. São dezesseis: Aero Glass e Frutiger Aero, com as 16 cores de vidro do Windows 7,
+Clique direito no vazio da barra, **Configurar o Rovy**, **Aparência**. São dezesseis: Aero Glass e Frutiger Aero, com as 16 cores de vidro do Windows 7,
 Liquid Glass, Dark Glass, Luna, Clássico, Moderno escuro e claro, Preto puro, Instrumento, Terminal, Neon, Nórdico, Sakura,
 Café e Papel.
 

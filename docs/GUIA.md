@@ -11,8 +11,8 @@
 2. Clique direito no zip, escolha **Extrair Tudo** e abra a pasta extraída.
 3. Abra o `rovy.exe`. O Rovy não tem assinatura digital, então o Windows pode mostrar **O Windows protegeu o computador**. Se
    você baixou da página acima e quer continuar, clique em **Mais informações** e depois em **Executar assim mesmo**.
-4. A barra aparece no alto da tela. Para ter ela todo dia, clique direito no vazio da barra e ligue
-   **Geral → Abrir junto com o Windows**.
+4. A barra aparece no alto da tela. Para ter ela todo dia, clique direito no vazio da barra, escolha
+   **Configurar o Rovy** e ligue **Geral → Abrir junto com o Windows**.
 
 ![Configurações gerais](guia/pt/geral.png)
 
@@ -33,7 +33,7 @@ Get-FileHash .\Rovy-*-windows-x64.zip
 | Faça isto | E |
 |---|---|
 | Clique no gato | abre a busca |
-| Clique direito no gato | atalhos para ferramentas do Windows |
+| Clique direito no gato ou no vazio da barra | atalhos do Windows e **Configurar o Rovy** |
 | Pare o mouse num app | prévia ao vivo das janelas dele |
 | Clique direito num app | ver as janelas, fixar ou soltar |
 | Clique do meio num app | abre outra janela |
@@ -53,7 +53,7 @@ Clique num instrumento para abrir o painel dele. O que não cabe vai para o `+2`
 
 ![Calendário, clima, timer e controles](guia/pt/paineis.png)
 
-Para escolher os instrumentos, clique direito no vazio da barra e abra **Barra**.
+Para escolher os instrumentos, abra **Configurar o Rovy → Barra**.
 
 ## Busca
 
@@ -65,7 +65,7 @@ Ela também entende `18% de 240`, `timer 10 min`, `foco 25`, `tarefa remédio 22
 
 ## Papéis de parede
 
-1. Clique direito no vazio da barra e, em **Aparência**, clique em **Escolher** ao lado de Papéis de parede.
+1. Abra **Configurar o Rovy** e, em **Aparência**, clique em **Escolher** ao lado de Papéis de parede.
 2. Escolha uma categoria ou escreva o que quer no campo de busca.
 3. Nas telas em miniatura do alto, clique numa para trocar só aquele monitor. **Todas as telas** troca todos.
 4. Clique numa imagem. O Rovy baixa a original e aplica.
@@ -86,7 +86,7 @@ Ele pausa quando ninguém vê ou com um jogo em tela cheia. **Desligar** devolve
 
 ## Temas
 
-Clique direito no vazio da barra. Em **Aparência**, clique num visual: ele troca na hora.
+Abra **Configurar o Rovy**. Em **Aparência**, clique num visual: ele troca na hora.
 
 ![Temas](guia/pt/aparencia.png)
 
@@ -113,7 +113,7 @@ de antes, feche o Rovy primeiro.
 
 **Remover:**
 
-1. Em **Configurações → Geral**, desligue **Abrir junto com o Windows**.
+1. Em **Configurar o Rovy → Geral**, desligue **Abrir junto com o Windows**.
 2. Clique em **Fechar Rovy**. A barra do Windows volta.
 3. Apague a pasta `%LOCALAPPDATA%\Programs\Rovy` e o atalho do Rovy no menu Iniciar.
 4. Seus ajustes e papéis baixados ficam em `%APPDATA%\Rovy`. Apague essa pasta também se não quiser guardar.
