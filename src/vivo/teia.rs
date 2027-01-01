@@ -7,6 +7,7 @@
 use super::palco::Tela;
 use super::{Encaixe, Fonte, Vivo, pasta};
 use crate::gfx;
+use crate::idioma::tr;
 use crate::model::home;
 use crate::parse::clean;
 use serde_json::json;
@@ -84,13 +85,13 @@ fn text(p: PWSTR) -> String {
 /// O que cada número de erro do YouTube quer dizer para quem colou o link.
 pub fn motivo(code: &str) -> &'static str {
     match code {
-        "2" => "Esse link do YouTube não parece certo",
-        "100" => "Esse vídeo foi apagado ou é particular",
-        "101" | "150" => "O dono desse vídeo não deixa tocar fora do YouTube",
-        "rede" => "Sem conexão com o YouTube",
-        "video" => "Não deu para tocar esse vídeo. O arquivo pode estar estragado",
-        "imagem" => "Não deu para abrir essa imagem",
-        _ => "O YouTube não quis tocar esse vídeo",
+        "2" => tr("Esse link do YouTube não parece certo"),
+        "100" => tr("Esse vídeo foi apagado ou é particular"),
+        "101" | "150" => tr("O dono desse vídeo não deixa tocar fora do YouTube"),
+        "rede" => tr("Sem conexão com o YouTube"),
+        "video" => tr("Não deu para tocar esse vídeo. O arquivo pode estar estragado"),
+        "imagem" => tr("Não deu para abrir essa imagem"),
+        _ => tr("O YouTube não quis tocar esse vídeo"),
     }
 }
 
@@ -273,7 +274,7 @@ impl Estado {
             web.add_ProcessFailed(
                 &ProcessFailedEventHandler::create(Box::new(move |_, _| {
                     if let Some(me) = me.upgrade() {
-                        me.diz(Recado::Erro("A página do papel animado travou".into()));
+                        me.diz(Recado::Erro(tr("A página do papel animado travou").into()));
                     }
                     Ok(())
                 })),
@@ -302,7 +303,7 @@ impl Estado {
                         if let Some(w) = web.filter(|_| me.falhas.get() < 3) {
                             return w.Navigate(&HSTRING::from(me.inicio()));
                         }
-                        me.diz(Recado::Erro("Não deu para abrir esse endereço".into()));
+                        me.diz(Recado::Erro(tr("Não deu para abrir esse endereço").into()));
                         return Ok(());
                     }
                     if let Some(d) = me.dentro.borrow_mut().as_mut() {
@@ -393,7 +394,7 @@ impl Teia {
         let opt: ICoreWebView2EnvironmentOptions = opt.into();
         let (me, hwnd) = (s.clone(), tela.hwnd);
         let visual: IUnknown = tela.dentro.cast()?;
-        let fail = |me: &Estado| me.diz(Recado::Erro("O navegador embutido do Windows não abriu".into()));
+        let fail = |me: &Estado| me.diz(Recado::Erro(tr("O navegador embutido do Windows não abriu").into()));
         let made = CreateCoreWebView2EnvironmentCompletedHandler::create(Box::new(move |r, env| {
             let next = me.clone();
             let ready = CreateCoreWebView2CompositionControllerCompletedHandler::create(Box::new(move |r, c| {
@@ -474,7 +475,7 @@ impl Teia {
                 }
                 Some(_) if say == "negado" => {
                     me.busca.set(None);
-                    me.diz(Recado::Erro("O YouTube só mostra esse vídeo com login ou idade confirmada".into()));
+                    me.diz(Recado::Erro(tr("O YouTube só mostra esse vídeo com login ou idade confirmada").into()));
                 }
                 // nenhum vídeo grande: o papel é a página mesmo
                 Some(8) if say == "procurando" && me.procura() => {
@@ -484,7 +485,9 @@ impl Teia {
                 Some(_) if say == "anuncio" => {}
                 Some(50) => {
                     me.busca.set(None);
-                    me.diz(Recado::Erro("Não achei vídeo nesse post. Ele pode ser só imagem ou pedir login".into()));
+                    me.diz(Recado::Erro(
+                        tr("Não achei vídeo nesse post. Ele pode ser só imagem ou pedir login").into(),
+                    ));
                 }
                 Some(n) => me.busca.set(Some(n + 1)),
                 None => {}

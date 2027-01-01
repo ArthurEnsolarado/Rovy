@@ -26,14 +26,14 @@ pub fn draw(ui: &mut Ui, m: &Model, w: f32, h: f32, max_w: f32) {
     let wins = m.switch.shown();
     let head = r(PAD + 8.0, 4.0, w - 2.0 * PAD - 16.0, 38.0);
     if m.switch.q.is_empty() {
-        g.text("Digite parte do nome para filtrar", head, txt(13.0), p.muted, Al::L);
+        g.text(tr("Digite parte do nome para filtrar"), head, txt(13.0), p.muted, Al::L);
     } else {
         g.text(&m.switch.q, head, txt(16.0).bold(), p.accent, Al::L);
     }
     g.text(&format!("{}/{}", (m.switch.sel + 1).min(wins.len()), wins.len()), head, dial(14.0), p.muted, Al::R);
     if wins.is_empty() {
         super::mascote::rovy(g, w / 2.0, h / 2.0, 54.0, p.accent, p.on_accent, 0.2, 0.0);
-        g.text("Nenhuma janela com esse nome", r(0.0, h / 2.0 + 26.0, w, 24.0), txt(15.0), p.text, Al::C);
+        g.text(tr("Nenhuma janela com esse nome"), r(0.0, h / 2.0 + 26.0, w, 24.0), txt(15.0), p.text, Al::C);
         return;
     }
     let c = cols(wins.len(), max_w);
@@ -61,7 +61,7 @@ pub fn draw(ui: &mut Ui, m: &Model, w: f32, h: f32, max_w: f32) {
         }
         g.text(&win.title, r(b.x + 38.0, b.y + 9.0, CW - 50.0 - tag, 24.0), txt(13.0), p.text, Al::L);
         let x = r(b.right() - 38.0, b.y + 8.0, 26.0, 26.0);
-        ui.ibtn(x, '\u{E711}', 11.0, Act::Close(win.hwnd), "Fechar esta janela");
+        ui.ibtn(x, '\u{E711}', 11.0, Act::Close(win.hwnd), tr("Fechar esta janela"));
         let t = r(b.x + 12.0, b.y + 38.0, CW - 24.0, CH - 50.0);
         ui.thumb(m, win, t);
     }

@@ -6,9 +6,11 @@
 
 use crate::acervos;
 use crate::gfx::{self, Gfx, Img, R, Src, r};
+use crate::idioma::tr;
 use crate::model::{Antigo, home};
 use crate::parse::clean;
 use crate::services::{Http, Msg, Out, esc};
+use crate::tf;
 use crate::theme::Look;
 use crate::vivo::{Canal, Salvo};
 use serde_json::Value;
@@ -327,17 +329,21 @@ fn wallhaven(
         u.push_str(color);
     }
     let t = h.text(&u).map_err(|e| {
-        if e.ends_with("429") { "Muitas buscas seguidas. Espere um minuto.".into() } else { format!("Wallhaven: {e}") }
+        if e.ends_with("429") {
+            tr("Muitas buscas seguidas. Espere um minuto.").into()
+        } else {
+            format!("Wallhaven: {e}")
+        }
     })?;
     serde_json::from_str(&t)
         .ok()
         .and_then(|v| parse_wallhaven(&v))
-        .ok_or_else(|| "O Wallhaven mandou uma resposta estranha".into())
+        .ok_or_else(|| tr("O Wallhaven mandou uma resposta estranha").into())
 }
 
 pub fn megas(b: u64) -> String {
     let m = b as f64 / f64::from(1 << 20);
-    if m < 10.0 { format!("{m:.1} MB").replace('.', ",") } else { format!("{m:.0} MB") }
+    if m < 10.0 { format!("{m:.1} MB").replace('.', crate::idioma::ponto()) } else { format!("{m:.0} MB") }
 }
 
 /// O mesmo papel tem um nome na busca e outro no disco: isto tira a diferença.
@@ -348,6 +354,17 @@ pub fn chave(id: &str) -> &str {
 
 /// Assunto dos papéis achados por palavra.
 pub const BUSCAS: &str = "Buscas";
+const OUTROS: &str = "Outros";
+
+/// O assunto como aparece na tela: por dentro ele é sempre o nome em português.
+pub fn rotulo(s: &str) -> &str {
+    // o que não é dos nossos fica como está
+    let mut all = Cat::ALL.iter().map(|c| c.name()).chain([BUSCAS, OUTROS]);
+    match all.find(|n| *n == s) {
+        Some(n) => tr(n),
+        None => s,
+    }
+}
 
 /// Em que assunto fica um papel baixado: o de quando foi escolhido ou, antes disso, o do acervo.
 pub fn assunto<'a>(known: &'a BTreeMap<String, (String, String)>, key: &str) -> &'a str {
@@ -359,7 +376,7 @@ pub fn assunto<'a>(known: &'a BTreeMap<String, (String, String)>, key: &str) -> 
         "nasa" => Cat::Espaco.name(),
         "danbooru" => Cat::Anime.name(),
         "museu" => Cat::Pinturas.name(),
-        _ => "Outros",
+        _ => OUTROS,
     }
 }
 
@@ -442,15 +459,15 @@ fn canal(h: &Http, what: &str) -> std::result::Result<Canal, String> {
         what.to_string()
     } else {
         let t = h.text(&format!("https://www.youtube.com/{what}")).map_err(|e| match e.ends_with("404") {
-            true => "Não achei esse canal no YouTube".into(),
+            true => tr("Não achei esse canal no YouTube").into(),
             false => format!("YouTube: {e}"),
         })?;
         let id = ["\"externalId\":\"", "youtube.com/channel/"].iter().find_map(|k| t.split_once(k)?.1.get(..24));
-        id.filter(|i| crate::vivo::id_de_canal(i)).ok_or("Não achei esse canal no YouTube")?.to_string()
+        id.filter(|i| crate::vivo::id_de_canal(i)).ok_or(tr("Não achei esse canal no YouTube"))?.to_string()
     };
     let t = h.text(&format!("https://www.youtube.com/feeds/videos.xml?channel_id={id}"));
-    let t = t.map_err(|e| format!("Lista do canal: {e}"))?;
-    crate::vivo::ler_canal(&id, &t).ok_or_else(|| "O YouTube mandou uma resposta estranha".into())
+    let t = t.map_err(|e| tf!("Lista do canal: {}", e))?;
+    crate::vivo::ler_canal(&id, &t).ok_or_else(|| tr("O YouTube mandou uma resposta estranha").into())
 }
 
 /// Os vídeos de um canal, com a miniatura do próprio YouTube.
@@ -478,10 +495,13 @@ pub fn find(h: &Http, f: &Find) -> std::result::Result<(Vec<Wall>, bool), String
         Cat::Vivos => return Ok((f.vivos.iter().map(vivo).collect(), false)),
         Cat::Dia => {
             let get = |i| {
-                h.json(&format!("https://www.bing.com/HPImageArchive.aspx?format=js&idx={i}&n=8&mkt=pt-BR"))
-                    .map(|v| parse_bing(&v))
+                h.json(&format!(
+                    "https://www.bing.com/HPImageArchive.aspx?format=js&idx={i}&n=8&mkt={}",
+                    crate::idioma::regiao()
+                ))
+                .map(|v| parse_bing(&v))
             };
-            let mut v = get(0).ok_or("Não deu para falar com o Bing")?;
+            let mut v = get(0).ok_or(tr("Não deu para falar com o Bing"))?;
             for w in get(7).unwrap_or_default() {
                 if !v.contains(&w) {
                     v.push(w);
@@ -496,7 +516,7 @@ pub fn find(h: &Http, f: &Find) -> std::result::Result<(Vec<Wall>, bool), String
                     .into_iter()
                     .map(|(q, cats, color)| s.spawn(move || wallhaven(h, q, cats, color, "favorites", f.page)))
                     .collect();
-                t.into_iter().map(|t| t.join().unwrap_or_else(|_| Err("A busca falhou".into()))).collect()
+                t.into_iter().map(|t| t.join().unwrap_or_else(|_| Err(tr("A busca falhou").into()))).collect()
             });
             if let Some(Err(e)) = got.iter().find(|_| got.iter().all(|g| g.is_err())) {
                 return Err(e.clone());
@@ -723,28 +743,28 @@ fn de_ia(h: &Http, id: &str) -> bool {
 /// Arquivo do papel no disco, baixando se preciso. O nome nunca vem do servidor.
 fn fetch(h: &Http, w: &Wall, mut tell: impl FnMut(f32)) -> std::result::Result<PathBuf, String> {
     let dir = folder();
-    std::fs::create_dir_all(&dir).map_err(|_| "Não deu para criar a pasta de papéis")?;
+    std::fs::create_dir_all(&dir).map_err(|_| tr("Não deu para criar a pasta de papéis"))?;
     match &w.from {
         From::File(p) => Ok(p.clone()),
         From::Net { full, .. } => {
             if !safe_id(&w.id) {
-                return Err("Nome de papel inválido".into());
+                return Err(tr("Nome de papel inválido").into());
             }
             if let Some(p) = ["jpg", "png"].iter().map(|e| dir.join(format!("{}.{e}", w.id))).find(|p| p.is_file()) {
                 return Ok(p);
             }
             if de_ia(h, &w.id) {
-                return Err("Esse está marcado como feito por IA. Escolha outro".into());
+                return Err(tr("Esse está marcado como feito por IA. Escolha outro").into());
             }
             tell(0.0); // só daqui em diante é download
             let b = h.bytes(full, MAX_FILE, 240, tell)?;
-            let ext = sniff(&b).ok_or("O servidor não mandou uma imagem")?;
+            let ext = sniff(&b).ok_or(tr("O servidor não mandou uma imagem"))?;
             // Só vira arquivo o que o Windows consegue abrir de verdade.
-            gfx::decode(Src::Bytes(&b), 64).map_err(|_| "A imagem veio estragada")?;
+            gfx::decode(Src::Bytes(&b), 64).map_err(|_| tr("A imagem veio estragada"))?;
             let (tmp, p) = (dir.join(format!("{}.baixando", w.id)), dir.join(format!("{}.{ext}", w.id)));
             std::fs::write(&tmp, &b).and_then(|_| std::fs::rename(&tmp, &p)).map_err(|_| {
                 let _ = std::fs::remove_file(&tmp);
-                "Não deu para gravar o papel (disco cheio?)"
+                tr("Não deu para gravar o papel (disco cheio?)")
             })?;
             Ok(p)
         }
@@ -839,7 +859,7 @@ fn plan(p: &str, at: Onde) -> std::result::Result<Vec<Antigo>, String> {
     let all = || vec![Antigo { monitor: String::new(), papel: p.into() }];
     let mons = unsafe { CoCreateInstance::<_, IDesktopWallpaper>(&DesktopWallpaper, None, CLSCTX_ALL) }
         .map(|d| monitors(&d))
-        .map_err(|_| "O Windows não deixou trocar o papel de parede")?;
+        .map_err(|_| tr("O Windows não deixou trocar o papel de parede"))?;
     if at == Onde::Estender || mons.len() < 2 {
         return Ok(all());
     }
@@ -847,7 +867,7 @@ fn plan(p: &str, at: Onde) -> std::result::Result<Vec<Antigo>, String> {
     let mine = |i: usize, p: &str| Antigo { monitor: mons[i].id.clone(), papel: cut(i, p).unwrap_or(p.into()) };
     if let Onde::Um(q) = at {
         let hit = mons.iter().position(|m| [m.rc.left, m.rc.top, m.rc.right, m.rc.bottom] == q);
-        let hit = hit.ok_or("Esse monitor não está mais ligado")?;
+        let hit = hit.ok_or(tr("Esse monitor não está mais ligado"))?;
         // os outros ficam como estão, a menos que mostrassem um pedaço de uma imagem larga
         return Ok((0..mons.len())
             .filter_map(|i| {
@@ -910,14 +930,14 @@ fn sweep() {
 }
 
 fn change(new: &[Antigo], span: bool, motion: bool, out: &Out) -> std::result::Result<(), String> {
-    let no = |_| "O Windows não deixou trocar o papel de parede".to_string();
+    let no = |_| tr("O Windows não deixou trocar o papel de parede").to_string();
     unsafe {
         let d: IDesktopWallpaper = CoCreateInstance(&DesktopWallpaper, None, CLSCTX_ALL).map_err(no)?;
         let mons = monitors(&d);
         let before: Vec<Antigo> =
             mons.iter().map(|m| Antigo { monitor: m.id.clone(), papel: m.papel.clone() }).collect();
         if !new.iter().any(|n| local_file(&n.papel)) {
-            return Err("O papel de parede antigo não está mais lá".into());
+            return Err(tr("O papel de parede antigo não está mais lá").into());
         }
         out.send(Msg::WallBefore(before));
         let pick = |m: &Mon| {

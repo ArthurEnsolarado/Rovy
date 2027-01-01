@@ -2,12 +2,14 @@
 
 use crate::gfx::{self, Img, Src};
 use crate::guarda::{hold, system};
+use crate::idioma::tr;
 use crate::input::WM_SWITCH_KEY;
 use crate::model::*;
 use crate::papel::{self, Find, PaperCmd, Wall};
 use crate::parse::{self, Event, fold};
 use crate::search::{self, Index};
 use crate::sonda;
+use crate::tf;
 use crate::theme::Palette;
 use crate::wins::{self, hwnd, stem};
 use chrono::{Duration as Days, Local, NaiveDate, NaiveDateTime};
@@ -689,27 +691,27 @@ impl Http {
     ) -> std::result::Result<Vec<u8>, String> {
         use std::io::Read;
         if !papel::allowed(url) {
-            return Err("Endereço fora da lista permitida".into());
+            return Err(tr("Endereço fora da lista permitida").into());
         }
         let ask = self.0.get(url).config().max_redirects(0).timeout_global(Some(Duration::from_secs(secs))).build();
         let mut res = ask.call().map_err(|e| match e {
-            ureq::Error::StatusCode(c) => format!("O servidor respondeu {c}"),
-            _ => "Sem conexão com o servidor".to_string(),
+            ureq::Error::StatusCode(c) => tf!("O servidor respondeu {}", c),
+            _ => tr("Sem conexão com o servidor").to_string(),
         })?;
         let total = res.body().content_length();
         if total.is_some_and(|n| n > max) {
-            return Err("Arquivo grande demais".into());
+            return Err(tr("Arquivo grande demais").into());
         }
         let mut out = Vec::new();
         let mut buf = vec![0u8; 64 << 10];
         let mut rd = res.body_mut().as_reader();
         loop {
-            let n = rd.read(&mut buf).map_err(|_| "A conexão caiu no meio")?;
+            let n = rd.read(&mut buf).map_err(|_| tr("A conexão caiu no meio"))?;
             if n == 0 {
                 return Ok(out);
             }
             if (out.len() + n) as u64 > max {
-                return Err("Arquivo grande demais".into());
+                return Err(tr("Arquivo grande demais").into());
             }
             out.extend_from_slice(&buf[..n]);
             if let Some(t) = total.filter(|t| *t > 0) {
@@ -791,9 +793,9 @@ impl Http {
     pub fn text(&self, url: &str) -> std::result::Result<String, String> {
         // Sem o endereço no erro: o de uma agenda é segredo.
         self.0.get(url).call().and_then(|mut r| r.body_mut().read_to_string()).map_err(|e| match e {
-            ureq::Error::StatusCode(c) => format!("o servidor respondeu {c}"),
-            ureq::Error::Timeout(_) => "demorou demais".into(),
-            _ => "sem conexão".into(),
+            ureq::Error::StatusCode(c) => tf!("o servidor respondeu {}", c),
+            ureq::Error::Timeout(_) => tr("demorou demais").into(),
+            _ => tr("sem conexão").into(),
         })
     }
     pub fn json(&self, url: &str) -> Option<Value> {
@@ -826,8 +828,11 @@ fn weather(h: &Http, city: &str) -> Option<Weather> {
     if let Some((lat, lon)) = crate::cidades::center(city) {
         return forecast(h, lat, lon, city);
     }
-    let g =
-        h.json(&format!("https://geocoding-api.open-meteo.com/v1/search?count=1&language=pt&name={}", esc(city)))?;
+    let g = h.json(&format!(
+        "https://geocoding-api.open-meteo.com/v1/search?count=1&language={}&name={}",
+        crate::idioma::codigo(),
+        esc(city)
+    ))?;
     let g = &g["results"][0];
     let (lat, lon) = (g["latitude"].as_f64()?, g["longitude"].as_f64()?);
     forecast(h, lat, lon, g["name"].as_str().unwrap_or(city))
@@ -919,11 +924,11 @@ fn calendars(h: &Http, urls: &[String]) -> (Vec<Event>, Option<String>) {
         match h.text(&u.replacen("webcal://", "https://", 1)) {
             Ok(t) if t.contains("BEGIN:VCALENDAR") => {
                 if !hold(|| all.extend(parse::ics(&t, start - Days::days(45), start + Days::days(120)))) {
-                    err = Some(format!("O calendário {} tem dados que não entendi.", i + 1));
+                    err = Some(tf!("O calendário {} tem dados que não entendi.", i + 1));
                 }
             }
-            Ok(_) => err = Some(format!("O calendário {} não devolveu um arquivo ICS.", i + 1)),
-            Err(e) => err = Some(format!("Não deu para baixar o calendário {}: {}", i + 1, e)),
+            Ok(_) => err = Some(tf!("O calendário {} não devolveu um arquivo ICS.", i + 1)),
+            Err(e) => err = Some(tf!("Não deu para baixar o calendário {}: {}", i + 1, e)),
         }
     }
     (all, err)
@@ -1061,7 +1066,7 @@ fn links(rx: Receiver<LinkCmd>, out: Out) {
                 let to = if r.State() == Ok(RadioState::On) { RadioState::Off } else { RadioState::On };
                 let done = r.SetStateAsync(to).and_then(|a| a.join());
                 if done != Ok(RadioAccessStatus::Allowed) {
-                    out.send(Msg::Info("O Windows não deixou mudar esse rádio".into()));
+                    out.send(Msg::Info(tr("O Windows não deixou mudar esse rádio").into()));
                 }
             }
         }
@@ -1131,13 +1136,14 @@ fn notifs(rx: Receiver<bool>, out: Out) {
             }
             Ok(None) => {
                 on = false;
-                out.send(Msg::Notifs(Err(
-                    "O Windows bloqueou o acesso às notificações. Libere em Privacidade > Notificações.".into(),
-                )));
+                out.send(Msg::Notifs(Err(tr(
+                    "O Windows bloqueou o acesso às notificações. Libere em Privacidade > Notificações.",
+                )
+                .into())));
             }
             Err(e) => {
                 on = false;
-                out.send(Msg::Notifs(Err(format!("Este Windows não deixou ler notificações: {}", e.message()))));
+                out.send(Msg::Notifs(Err(tf!("Este Windows não deixou ler notificações: {}", e.message()))));
             }
         }
     }
@@ -1254,9 +1260,9 @@ fn place() -> std::result::Result<String, String> {
     match read() {
         Ok(Some((lat, lon))) => crate::cidades::nearest(lat, lon)
             .map(str::to_string)
-            .ok_or("Nenhuma cidade grande por perto. Escreva o nome da sua.".into()),
-        Ok(None) => Err("A localização está desligada no Windows. Ligue ou escreva a cidade.".into()),
-        Err(_) => Err("O Windows não soube dizer onde está. Escreva a cidade.".into()),
+            .ok_or(tr("Nenhuma cidade grande por perto. Escreva o nome da sua.").into()),
+        Ok(None) => Err(tr("A localização está desligada no Windows. Ligue ou escreva a cidade.").into()),
+        Err(_) => Err(tr("O Windows não soube dizer onde está. Escreva a cidade.").into()),
     }
 }
 
@@ -1289,7 +1295,7 @@ fn loader(rx: Receiver<LoadCmd>, out: Out) {
                     unsafe {
                         let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
                     }
-                    let mut r = Err("Não deu para descobrir a cidade. Escreva o nome dela.".to_string());
+                    let mut r = Err(tr("Não deu para descobrir a cidade. Escreva o nome dela.").to_string());
                     hold(|| r = place());
                     out.send(Msg::Place(r));
                 });

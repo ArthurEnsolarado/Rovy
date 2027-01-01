@@ -2,8 +2,10 @@
 
 use crate::acha::{self, Files, Hit, So, Tipo};
 use crate::gfx::Img;
+use crate::idioma::tr;
 use crate::model::{Do, Found, Ico, Model, Pin};
 use crate::parse::{self, Command, fold, rate, score};
+use crate::tf;
 use crate::wins;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -376,22 +378,28 @@ const SETTINGS: [(&str, &str, &str); 44] = [
     ("Windows Update", "windowsupdate", "atualizar atualizacao"),
 ];
 
+/// Os nomes das tabelas, para conferir as traduções.
+#[cfg(test)]
+pub fn nomes() -> impl Iterator<Item = &'static str> {
+    SETTINGS.iter().map(|s| s.0).chain(TOOLS.iter().map(|t| t.0))
+}
+
 pub fn command_text(c: &Command) -> (String, char) {
     match c {
         Command::Timer { secs, focus } => {
-            let name = if *focus { "Focar por" } else { "Timer de" };
-            (format!("{name} {}", crate::ui::span(*secs)), '\u{E916}')
+            let time = crate::ui::span(*secs);
+            (if *focus { tf!("Focar por {}", time) } else { tf!("Timer de {}", time) }, '\u{E916}')
         }
-        Command::Todo(t) => (format!("Anotar “{t}” nas tarefas"), '\u{E73E}'),
+        Command::Todo(t) => (tf!("Anotar “{}” nas tarefas", t), '\u{E73E}'),
         Command::Event(e) => {
             let hour = if e.all_day { String::new() } else { e.start.format(", %H:%M").to_string() };
-            (format!("Marcar “{}” para {}{hour}", e.title, crate::ui::day_name(e.start.date())), '\u{E787}')
+            (tf!("Marcar “{}” para {}{}", e.title, crate::ui::day_name(e.start.date()), hour), '\u{E787}')
         }
-        Command::Lock => ("Bloquear o PC".into(), '\u{E72E}'),
-        Command::Sleep => ("Suspender o PC".into(), '\u{E708}'),
-        Command::Restart => ("Reiniciar o PC".into(), '\u{E72C}'),
-        Command::Shutdown => ("Desligar o PC".into(), '\u{E7E8}'),
-        Command::SignOut => ("Sair da conta".into(), '\u{F3B1}'),
+        Command::Lock => (tr("Bloquear o PC").into(), '\u{E72E}'),
+        Command::Sleep => (tr("Suspender o PC").into(), '\u{E708}'),
+        Command::Restart => (tr("Reiniciar o PC").into(), '\u{E72C}'),
+        Command::Shutdown => (tr("Desligar o PC").into(), '\u{E7E8}'),
+        Command::SignOut => (tr("Sair da conta").into(), '\u{F3B1}'),
     }
 }
 
@@ -445,7 +453,7 @@ fn file(h: &Hit) -> Found {
     let name = name.strip_suffix(".lnk").unwrap_or(&name);
     Found {
         title: parse::clean(name, 200),
-        sub: if h.tipo == Tipo::Projeto { format!("Projeto em {dir}") } else { dir },
+        sub: if h.tipo == Tipo::Projeto { tf!("Projeto em {}", dir) } else { dir },
         icon: match h.tipo {
             Tipo::Programa => Ico::App(wins::key("", &h.path)),
             Tipo::Projeto => Ico::Glyph('\u{E943}'),
@@ -523,10 +531,11 @@ pub fn find(m: &Model, ix: &Index) -> Vec<Found> {
     // "projeto roblox", "foto praia": a primeira palavra diz o que se procura
     let (first, rest) = q.split_once(' ').unwrap_or((&q, ""));
     let kind = match first {
-        "projeto" | "projetos" => Some(So::Projetos),
-        "pasta" | "pastas" => Some(So::Pastas),
-        "arquivo" | "arquivos" => Some(So::Arquivos),
-        "foto" | "fotos" | "imagem" | "imagens" | "video" | "videos" => Some(So::Midia),
+        "projeto" | "projetos" | "project" | "projects" | "proyecto" | "proyectos" => Some(So::Projetos),
+        "pasta" | "pastas" | "folder" | "folders" | "carpeta" | "carpetas" => Some(So::Pastas),
+        "arquivo" | "arquivos" | "file" | "files" | "archivo" | "archivos" => Some(So::Arquivos),
+        "foto" | "fotos" | "photo" | "photos" | "imagem" | "imagens" | "imagen" | "imagenes" | "image" | "images"
+        | "video" | "videos" => Some(So::Midia),
         _ => None,
     };
     if let Some(so) = kind {
@@ -542,7 +551,7 @@ pub fn find(m: &Model, ix: &Index) -> Vec<Found> {
             5000,
             Found {
                 title: s.clone(),
-                sub: "Enter copia o resultado".into(),
+                sub: tr("Enter copia o resultado").into(),
                 icon: Ico::Glyph('\u{E8EF}'),
                 act: Do::Copy(s),
             },
@@ -552,11 +561,22 @@ pub fn find(m: &Model, ix: &Index) -> Vec<Found> {
         let (title, g) = command_text(&c);
         out.push((4000, Found { title, sub: String::new(), icon: Ico::Glyph(g), act: Do::Run(c) }));
     }
-    for word in ["papel de parede", "papeis de parede", "papel", "papeis", "wallpaper", "wallpapers"] {
+    for word in [
+        "papel de parede",
+        "papeis de parede",
+        "papel",
+        "papeis",
+        "wallpaper",
+        "wallpapers",
+        "fondo de pantalla",
+        "fondos de pantalla",
+        "fondo",
+        "fondos",
+    ] {
         let Some(rest) = q.strip_prefix(word).filter(|r| r.is_empty() || r.starts_with(' ')) else { continue };
         let rest = rest.trim();
         let title =
-            if rest.is_empty() { "Papéis de parede".into() } else { format!("Papéis de parede com “{rest}”") };
+            if rest.is_empty() { tr("Papéis de parede").into() } else { tf!("Papéis de parede com “{}”", rest) };
         out.push((
             3000,
             Found { title, sub: String::new(), icon: Ico::Glyph('\u{EB9F}'), act: Do::Walls(rest.into()) },
@@ -565,15 +585,25 @@ pub fn find(m: &Model, ix: &Index) -> Vec<Found> {
     }
     let live = |title: String, to| Found {
         title,
-        sub: "Papel animado".into(),
+        sub: tr("Papel animado").into(),
         icon: Ico::Glyph('\u{E768}'),
         act: Do::Vivo(to),
     };
-    let off =
-        ["desligar papel", "parar papel", "tirar papel", "papel animado", "desligar animado", "desligar wallpaper"];
+    let off = [
+        "desligar papel",
+        "parar papel",
+        "tirar papel",
+        "papel animado",
+        "desligar animado",
+        "desligar wallpaper",
+        "turn off wallpaper",
+        "stop wallpaper",
+        "apagar fondo",
+        "quitar fondo",
+    ];
     if !m.cfg.vivos.is_empty() && q.len() > 3 && off.iter().any(|w| w.starts_with(&q) || q.starts_with(w)) {
         let icon = Ico::Glyph('\u{E71A}');
-        out.push((3500, Found { icon, ..live("Desligar o papel animado".into(), None) }));
+        out.push((3500, Found { icon, ..live(tr("Desligar o papel animado").into(), None) }));
     }
     for v in m.st.vivos.iter().filter(|_| q.len() > 2) {
         let s = score(&q, &fold(&v.nome));
@@ -581,7 +611,7 @@ pub fn find(m: &Model, ix: &Index) -> Vec<Found> {
             out.push((s, live(v.nome.clone(), Some(v.fonte.clone()))));
         }
     }
-    let theme = q.strip_prefix("tema").map(|t| t.trim_start_matches('s').trim());
+    let theme = q.strip_prefix("tema").or_else(|| q.strip_prefix("theme")).map(|t| t.trim_start_matches('s').trim());
     for look in crate::theme::Look::ALL {
         let name = fold(look.name());
         let s = match theme {
@@ -593,7 +623,7 @@ pub fn find(m: &Model, ix: &Index) -> Vec<Found> {
             out.push((
                 s,
                 Found {
-                    title: format!("Tema {}", look.name()),
+                    title: tf!("Tema {}", look.name()),
                     sub: String::new(),
                     icon: Ico::Glyph('\u{E790}'),
                     act: Do::Theme(look),
@@ -610,10 +640,11 @@ pub fn find(m: &Model, ix: &Index) -> Vec<Found> {
         }
     }
     for (name, file, words, _) in TOOLS {
+        let name = tr(name);
         let s = rate(&q, &fold(name)).max(if q.len() > 2 { rate(&q, words) - 30 } else { 0 });
         if s > 0 {
             let path = tool(file);
-            let (icon, sub) = (Ico::App(wins::key("", &path)), "Ferramenta do Windows".into());
+            let (icon, sub) = (Ico::App(wins::key("", &path)), tr("Ferramenta do Windows").into());
             out.push((s + APP - 20 + opens(&path), Found { title: name.into(), sub, icon, act: Do::Open(path) }));
         }
     }
@@ -624,7 +655,7 @@ pub fn find(m: &Model, ix: &Index) -> Vec<Found> {
                 s + 420,
                 Found {
                     title: w.title.clone(),
-                    sub: "Janela aberta".into(),
+                    sub: tr("Janela aberta").into(),
                     icon: Ico::App(w.key.clone()),
                     act: Do::Focus(w.hwnd),
                 },
@@ -632,13 +663,14 @@ pub fn find(m: &Model, ix: &Index) -> Vec<Found> {
         }
     }
     for (name, uri, extra) in SETTINGS {
-        let s = rate(&q, &fold(name)).max(if q.len() > 2 { score(&q, extra) / 2 } else { 0 });
+        let name = tr(name);
+        let s = rate(&q, &fold(name)).max(if q.len() > 2 { score(&q, extra).max(score(&q, uri)) / 2 } else { 0 });
         if s > 0 {
             out.push((
                 s + 250,
                 Found {
                     title: name.into(),
-                    sub: "Configurações".into(),
+                    sub: tr("Configurações").into(),
                     icon: Ico::Glyph('\u{E713}'),
                     act: Do::Open(format!("ms-settings:{uri}")),
                 },
@@ -679,7 +711,7 @@ pub fn find(m: &Model, ix: &Index) -> Vec<Found> {
     out.push((
         0,
         Found {
-            title: format!("Buscar “{}” na web", parse::clean(raw, 80)),
+            title: tf!("Buscar “{}” na web", parse::clean(raw, 80)),
             sub: String::new(),
             icon: Ico::Glyph('\u{E774}'),
             act: Do::Open(format!("{}{enc}", m.cfg.busca_na_web)),

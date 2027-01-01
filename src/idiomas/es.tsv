@@ -1,0 +1,578 @@
+Buscar e abrir	Buscar y abrir
+{} livres	{} libres
+Clima	Clima
+{}, {:.0}° em {}	{}, {:.0}° en {}
+Livre	Libre
+Tarefas: {} em aberto	Tareas: {} pendientes
+Timer	Timer
+Moedas	Criptomonedas
+{} hoje	{} hoy
+Controles rápidos	Controles rápidos
+Minimizar este monitor. Botão direito: todos	Minimizar este monitor. Botón derecho: todos
+Mais instrumentos	Más indicadores
+Bandeja	Bandeja
+Clique para copiar	Clic para copiar
+Copiado	Copiado
+Fim do foco: {}	Fin del enfoque: {}
+Foco concluído, hora da pausa	Enfoque terminado, hora de descansar
+O tempo acabou	Se acabó el tiempo
+Conectado	Conectado
+Arquivo guardado aqui	Archivo guardado aquí
+{} arquivos guardados aqui	{} archivos guardados aquí
+em {} min	en {} min
+Foco	Enfoque
+Mostrador	Reloj
+Anterior	Anterior
+Próxima	Siguiente
+Voltar o som da música	Activar el sonido de la música
+Silenciar só a música	Silenciar solo la música
+Abrir a agenda	Abrir la agenda
+Ver o clima: {}	Ver el clima: {}
+Escolher a cidade	Elegir la ciudad
+Escolher cidade…	Elegir ciudad…
+{} de {}	{} de {}
+Mês anterior	Mes anterior
+Próximo mês	Mes siguiente
+Pausar	Pausar
+Tocar	Reproducir
+Posição da música	Posición de la canción
+nada marcado	nada programado
+dia todo	todo el día
+Concluir: {}	Completar: {}
+Abrir ou arrastar {}	Abrir o arrastrar {}
+Tirar daqui	Quitar de aquí
+Focar 25	Enfoque 25
+Pausar o timer	Pausar el timer
+Continuar o timer	Continuar el timer
+Encerrar o timer	Terminar el timer
+um animado	uno animado
+um papel parado	un fondo fijo
+Trocar só na tela {}, que está com {}	Cambiar solo en la pantalla {}, que tiene {}
+O próximo papel entra em todas as telas	El próximo fondo va en todas las pantallas
+Uma imagem só, atravessando as telas	Una sola imagen a través de las pantallas
+O próximo papel entra só na tela {}	El próximo fondo va solo en la pantalla {}
+Todas as telas	Todas
+O papel inteiro em cada tela	El fondo completo en cada pantalla
+Estender	Extender
+Uma imagem só atravessando todas	Una sola imagen a través de todas
+Na sua tela agora	En tu pantalla ahora
+Papéis de parede	Fondos de pantalla
+Baixados	Guardados
+Baixados  {}	Guardados  {}
+Descobrir	Descubrir
+Papéis novos, da internet	Fondos nuevos, de internet
+Os que já estão no PC	Los que ya están en el PC
+Animados	Animados
+Vídeo, GIF, YouTube e X	Video, GIF, YouTube y X
+Procurar na internet: totoro, lago…	Buscar en internet: totoro, lago…
+Sortear um	Uno al azar
+Abrir pasta	Abrir carpeta
+Voltar ao meu	Volver al mío
+Cole um link: vídeo ou canal do YouTube, X, um site…	Pega un enlace: video o canal de YouTube, X, un sitio…
+Escolher arquivo…	Elegir archivo…
+Desligar	Apagar
+Mostrar miniaturas	Mostrar miniaturas
+Esconder miniaturas	Ocultar miniaturas
+Tirar canal	Quitar canal
+Guardados	Guardados
+1 papel, {}	1 fondo, {}
+{} papéis, {} no total. Os mais novos primeiro	{} fondos, {} en total. Los más nuevos primero
+Todos	Todos
+Só nas cores do tema {}	Solo en los colores del tema {}
+Quase nada com “{}”. Mostrando “{}”	Casi nada con “{}”. Mostrando “{}”
+Resultados de “{}”	Resultados de “{}”
+Escolhidos para combinar com o {}	Elegidos para combinar con {}
+As fotos mais recentes do Bing, em 4K	Las fotos más recientes de Bing, en 4K
+Esse canal não tem vídeo recente	Ese canal no tiene videos recientes
+Escolha um vídeo ou GIF do PC, ou cole um link. O que você usar fica guardado aqui.	Elige un video o GIF del PC, o pega un enlace. Lo que uses queda guardado aquí.
+Nada baixado ainda. O que você escolher em Descobrir fica guardado aqui.	Nada guardado todavía. Lo que elijas en Descubrir queda aquí.
+Nada encontrado. Tente outra palavra.	No se encontró nada. Prueba otra palabra.
+Usar este papel. {}{}	Usar este fondo. {}{}
+. Já está no PC	. Ya está en el PC
+Apagar do PC (vai para a Lixeira)	Borrar del PC (va a la Papelera)
+Tirar da lista (o arquivo continua no PC)	Quitar de la lista (el archivo sigue en el PC)
+Aplicando…	Aplicando…
+Baixando {:.0}%	Descargando {:.0}%
+No PC	En el PC
+Do Wallhaven, do Danbooru e do Wikimedia Commons, só conteúdo livre.	De Wallhaven, Danbooru y Wikimedia Commons, solo contenido apto.
+Do Wallhaven e do Danbooru, só conteúdo livre.	De Wallhaven y Danbooru, solo contenido apto.
+Do Wallhaven e do Wikimedia Commons.	De Wallhaven y Wikimedia Commons.
+Do Wallhaven e da NASA.	De Wallhaven y la NASA.
+Do Wallhaven e do Museu de Arte de Cleveland, em domínio público.	De Wallhaven y del Museo de Arte de Cleveland, en dominio público.
+Fotos do Bing, para uso como papel de parede.	Fotos de Bing, para usar como fondo de pantalla.
+Links tocam pela internet: o site sabe que você abriu. Os do X passam pelo vxtwitter e ficam no PC.	Los enlaces se reproducen por internet: el sitio sabe que los abriste. Los de X pasan por vxtwitter y quedan en el PC.
+Imagens do wallhaven.cc, só conteúdo livre.	Imágenes de wallhaven.cc, solo contenido apto.
+Baixando… {}%	Descargando… {}%
+Abrindo…	Abriendo…
+Ligado agora	Activo ahora
+Ligar o som do papel	Activar el sonido del fondo
+Tirar o som do papel	Silenciar el fondo
+Volume do papel	Volumen del fondo
+Mudo	Sin sonido
+GIF não tem som	Los GIF no tienen sonido
+Velocidade	Velocidad
+Original	Original
+Máximo de quadros por segundo	Máximo de cuadros por segundo
+Quadros por segundo: quem decide é o site	Cuadros por segundo: lo decide el sitio
+Total	Total
+Alta	Alta
+Média	Media
+Leve	Ligera
+Qualidade	Calidad
+Encher	Llenar
+Inteiro	Entero
+Esticar	Estirar
+Na tela	En pantalla
+Coberto ou em jogo	Tapado o en un juego
+Com janela aberta	Con una ventana abierta
+Nunca	Nunca
+Parado, ele não gasta vídeo nem processador.	En pausa no gasta tarjeta gráfica ni procesador.
+Só anda com a área de trabalho livre.	Solo se mueve con el escritorio libre.
+Anda até com um jogo aberto. Gasta mais.	Se mueve hasta con un juego abierto. Gasta más.
+1 hora	1 hora
+1 dia	1 día
+Trocar sozinho	Cambiar solo
+Texto	Texto
+Minimizada	Minimizada
+segunda	lunes
+terça	martes
+quarta	miércoles
+quinta	jueves
+sexta	viernes
+sábado	sábado
+domingo	domingo
+janeiro	enero
+fevereiro	febrero
+março	marzo
+abril	abril
+maio	mayo
+junho	junio
+julho	julio
+agosto	agosto
+setembro	septiembre
+outubro	octubre
+novembro	noviembre
+dezembro	diciembre
+amanhã {}	mañana {}
+{}, {} de {}	{}, {} de {}
+Céu limpo	Cielo despejado
+Quase limpo	Casi despejado
+Parcialmente nublado	Parcialmente nublado
+Nublado	Nublado
+Neblina	Niebla
+Garoa	Llovizna
+Chuva	Lluvia
+Neve	Nieve
+Pancadas de chuva	Chubascos
+Tempestade	Tormenta
+Sem descrição	Sin descripción
+Timer e foco	Timer y enfoque
+Na busca, escreva “timer 1h30” ou “foco 50” para outro tempo.	En la búsqueda, escribe “timer 1h30” o “enfoque 50” para otro tiempo.
+seg	lun
+ter	mar
+qua	mié
+qui	jue
+sex	vie
+sáb	sáb
+dom	dom
+Nada marcado	Nada programado
+Apagar evento	Borrar evento
+Marcar, como “dentista sex 14h30”	Agregar, como “dentista vie 14:30”
+Sua cidade	Tu ciudad
+Procurando…	Buscando…
+Usar a cidade mais próxima	Usar la ciudad más cercana
+Abrir a localização do Windows	Abrir la ubicación de Windows
+A posição é comparada com uma lista de cidades aqui no PC e esquecida. Só a cidade vai para o Open-Meteo, que faz a previsão.	La posición se compara con una lista de ciudades aquí en el PC y se olvida. Solo la ciudad va a Open-Meteo, que hace el pronóstico.
+Sem previsão ainda. Confira o nome da cidade e a internet.	Todavía sin pronóstico. Revisa el nombre de la ciudad y tu internet.
+Sensação de {:.0}°, umidade {:.0}%, vento {:.0} km/h	Sensación de {:.0}°, humedad {:.0}%, viento {:.0} km/h
+Parte colorida: chance de chuva	Parte coloreada: probabilidad de lluvia
+Tarefas	Tareas
+Limpar concluídas	Borrar completadas
+Anotar uma tarefa	Anotar una tarea
+Escreva a hora junto que eu lembro: “remédio 22h”, “ligar em 20 min”.	Escribe la hora y te aviso: “medicina 22:00”, “llamar en 20 min”.
+Reabrir	Reabrir
+Concluir	Completar
+Lembrar ou focar	Recordar o enfocar
+Apagar tarefa	Borrar tarea
+Sem hora	Sin hora
+Amanhã	Mañana
+Focar	Enfocar
+Tempo de tela	Tiempo de pantalla
+A contagem de hoje começou agora. Ela fica só neste PC.	El conteo de hoy acaba de empezar. Queda solo en este PC.
+Relógios do mundo	Relojes del mundo
+Fuso desconhecido: {}	Zona horaria desconocida: {}
+ontem	ayer
+hoje	hoy
+amanhã	mañana
+Sem cotação ainda. Os preços vêm do CoinGecko a cada 5 minutos.	Todavía sin precios. Vienen de CoinGecko cada 5 minutos.
+{} {}% em 24 h	{} {}% en 24 h
+Seu usuário	Tu usuario
+Mostra só atividade pública, sem senha nem token.	Muestra solo actividad pública, sin contraseña ni token.
+Sem resposta do GitHub ainda.	Todavía sin respuesta de GitHub.
+Hoje	Hoy
+Últimos 14 dias	Últimos 14 días
+Controles	Controles
+Configurar o Rovy	Configurar Rovy
+Ligar o som	Activar el sonido
+Silenciar	Silenciar
+Volume	Volumen
+Brilho	Brillo
+Sem conexão	Sin conexión
+Rede	Red
+Tema escuro do Windows	Tema oscuro de Windows
+Desligar animado	Apagar animado
+Temas	Temas
+Tema: {}	Tema: {}
+Tecla Win abre a busca	La tecla Win abre la búsqueda
+Win com outra tecla segue igual	Win con otra tecla sigue igual
+Alt+Tab com busca	Alt+Tab con búsqueda
+Em tela cheia vale o do Windows	En pantalla completa vale el de Windows
+Esconder a barra do Windows	Ocultar la barra de Windows
+Ela volta quando o Rovy fecha	Vuelve cuando Rovy se cierra
+Barra em todos os monitores	Barra en todos los monitores
+Desligado, fica só no principal	Apagado, solo en el principal
+Nome no centro	Nombre en el centro
+Ao passar o mouse, em vez de embaixo do item	Al pasar el mouse, en vez de debajo del ítem
+Player na barra	Reproductor en la barra
+Entre os apps e o centro, quando há música	Entre las apps y el centro, cuando hay música
+Navegador no player	Navegador en el reproductor
+YouTube e outras abas, além dos apps de música	YouTube y otras pestañas, además de las apps de música
+Abrir junto com o Windows	Iniciar con Windows
+Letra da música	Letra de la canción
+Envia título e artista ao LRCLIB	Envía título y artista a LRCLIB
+Mensagens e códigos	Mensajes y códigos
+Lê notificações, nada sai do PC	Lee notificaciones, nada sale del PC
+Cidade do clima	Ciudad del clima
+1 calendário ligado	1 calendario conectado
+{} calendários ligados	{} calendarios conectados
+Endereço ICS da agenda	Dirección ICS de la agenda
+Desligar calendários	Desconectar calendarios
+Google Agenda e Outlook têm um endereço ICS secreto nas configurações do calendário.	Google Calendar y Outlook tienen una dirección ICS secreta en la configuración del calendario.
+Instrumentos na barra	Indicadores en la barra
+na barra	en la barra
+fora da barra	fuera de la barra
+Abrir config.toml	Abrir config.toml
+Fechar Rovy	Cerrar Rovy
+Cor do vidro: a do papel	Color del vidrio: el del fondo
+Cor do vidro: {}	Color del vidrio: {}
+a do papel de parede	el del fondo de pantalla
+Vidro na cor {}	Vidrio de color {}
+Usar o tema {}	Usar el tema {}
+texto	texto
+Escolher papel de parede	Elegir fondo de pantalla
+Voltar ao meu papel de parede	Volver a mi fondo de pantalla
+busca tudo	busca todo
+troca, e digitar filtra	cambia, y escribir filtra
+Na barra	En la barra
+botão direito ajusta	botón derecho ajusta
+App fechado	App cerrada
+As janelas dele já foram fechadas.	Sus ventanas ya se cerraron.
+Ir para {}	Ir a {}
+Fechar esta janela	Cerrar esta ventana
+Nova janela	Nueva ventana
+Desafixar	Desfijar
+Fixar na barra	Fijar en la barra
+Desafixar da barra	Quitar de la barra
+Nenhum programa deixou um ícone aqui.	Ningún programa dejó un ícono aquí.
+Aberto antes do Rovy	Abierto antes que Rovy
+Aberto em segundo plano	Abierto en segundo plano
+Menu do programa	Menú del programa
+Clique abre o programa. Os três pontos, ou o botão direito, abrem o menu dele.	Un clic abre el programa. Los tres puntos, o el botón derecho, abren su menú.
+Atalhos	Accesos directos
+Explorador de Arquivos	Explorador de archivos
+Configurações do Windows	Configuración de Windows
+Aplicativos instalados	Aplicaciones instaladas
+Instrumentos	Indicadores
+Todos os instrumentos cabem na barra.	Todos los indicadores caben en la barra.
+A ordem em Configurar define quem fica na barra.	El orden en Configurar define cuáles quedan en la barra.
+Widget removido	Widget eliminado
+Este widget quer rodar o comando abaixo no seu PC. Só permita se souber o que ele faz.	Este widget quiere ejecutar el comando de abajo en tu PC. Permítelo solo si sabes lo que hace.
+Permitir este comando	Permitir este comando
+Resultado de “{}”, a cada {}.	Resultado de “{}”, cada {}.
+Música	Música
+Música sem som	Música sin sonido
+Volume da música	Volumen de la música
+Mostrar a letra	Mostrar la letra
+Envia título e artista ao LRCLIB.	Envía título y artista a LRCLIB.
+Procurando a letra…	Buscando la letra…
+Sem letra sincronizada para esta música.	Sin letra sincronizada para esta canción.
+Ir para: {}	Ir a: {}
+Clique aqui para digitar	Haz clic aquí para escribir
+Apps, projetos, pastas, arquivos, contas	Apps, proyectos, carpetas, archivos, cuentas
+Tab troca	Tab cambia
+Digite, por exemplo:   “18% de 240”   “timer 10 min”   “projetos”      Botão direito num app: fixar	Escribe, por ejemplo:   “18% de 240”   “timer 10 min”   “proyectos”      Botón derecho en una app: fijar
+{}? Enter de novo confirma	¿{}? Enter otra vez confirma
+Copiar	Copiar
+Ir	Ir
+Confirmar	Confirmar
+Fazer	Hacer
+Usar	Usar
+Ver	Ver
+Abrir	Abrir
+Procurando seus projetos nos discos…	Buscando tus proyectos en los discos…
+Digite o nome, ou parte dele	Escribe el nombre, o parte de él
+Nada com “{}” em {}	Nada con “{}” en {}
+Ctrl+Enter ou botão direito: mostrar na pasta	Ctrl+Enter o botón derecho: mostrar en la carpeta
+Às {}, {}.	A las {}, {}.
+Memória quase cheia. Quem mais usa: {}.	Memoria casi llena. El que más usa: {}.
+Processador no limite. Quem mais usa: {}.	Procesador al límite. El que más usa: {}.
+Disco quase cheio.	Disco casi lleno.
+Nada no limite agora.	Nada al límite ahora.
+Sistema	Sistema
+Abrir Gerenciador	Abrir Administrador
+Processador	Procesador
+em uso	en uso
+{} núcleos, {} threads	{} núcleos, {} hilos
+{} processos	{} procesos
+últimos 2 minutos	últimos 2 minutos
+Memória RAM	Memoria RAM
+Confirmada {} de {}	Confirmada {} de {}
+{} em uso, {} livres	{} en uso, {} libres
+Placa de vídeo	Tarjeta gráfica
+{} de {} de memória de vídeo	{} de {} de memoria de video
+Disco C:	Disco C:
+cheio	lleno
+Lendo {}/s, gravando {}/s	Leyendo {}/s, escribiendo {}/s
+{} livres de {}	{} libres de {}
+Baixando {}/s, enviando {}/s	Bajando {}/s, subiendo {}/s
+Programas mais pesados	Programas más pesados
+Ordenar por processador	Ordenar por procesador
+Ordenar por memória	Ordenar por memoria
+Vídeo	Video
+Ordenar por placa de vídeo	Ordenar por tarjeta gráfica
+Opções de {}	Opciones de {}
+Mostrar	Mostrar
+Encerrar mesmo?	¿Terminar?
+Encerrar	Terminar
+Ver no Gerenciador	Ver en el Administrador
+Digite parte do nome para filtrar	Escribe parte del nombre para filtrar
+Nenhuma janela com esse nome	Ninguna ventana con ese nombre
+Barra	Barra
+Painel	Panel
+Busca	Búsqueda
+Janelas abertas	Ventanas abiertas
+Prévia	Vista previa
+Falta o nome do evento	Falta el nombre del evento
+O endereço ICS começa com https://	La dirección ICS empieza con https://
+Não deu para abrir {}	No se pudo abrir {}
+Não deu para abrir	No se pudo abrir
+Outro app está usando a área de transferência	Otra app está usando el portapapeles
+Lembro {}	Te aviso {}
+Anotado nas tarefas	Anotado en las tareas
+Marcado para {}	Programado para {}
+Reabra {} para usar este ícone	Vuelve a abrir {} para usar este ícono
+O Windows não deixou mudar o início automático	Windows no permitió cambiar el inicio automático
+{} saiu da barra	{} salió de la barra
+A barra já tem fixados demais	La barra ya tiene demasiados fijados
+{} fixado na barra	{} fijado en la barra
+Nenhuma janela aberta	Ninguna ventana abierta
+Esse arquivo não está mais lá	Ese archivo ya no está ahí
+Já são 12 canais. Tire um para pôr outro	Ya son 12 canales. Quita uno para agregar otro
+{} é de administrador: use o Gerenciador	{} es de administrador: usa el Administrador
+{} já tinha fechado	{} ya se había cerrado
+{} encerrado	{} terminado
+{}, {:.0}% da CPU	{}, {:.0}% de la CPU
+Papel de parede	Fondo de pantalla
+Memória	Memoria
+Disco	Disco
+Agenda	Agenda
+o PC inteiro travou	el PC entero se congeló
+o Rovy travou	Rovy se congeló
+{} por {:.1} s	{} por {:.1} s
+. Mais pesado na hora: {}	. El más pesado en ese momento: {}
+respondendo a um clique ou aviso	respondiendo a un clic o aviso
+desenhando	dibujando
+esperando a placa de vídeo	esperando la tarjeta gráfica
+Do tema	Del tema
+Anime	Anime
+Natureza	Naturaleza
+Espaço	Espacio
+Cidade	Ciudad
+Jogos	Juegos
+Carros	Autos
+Minimalista	Minimalista
+Arte digital	Arte digital
+Pinturas	Pinturas
+Foto do dia	Foto del día
+Buscas	Búsquedas
+Outros	Otros
+Muitas buscas seguidas. Espere um minuto.	Demasiadas búsquedas seguidas. Espera un minuto.
+O Wallhaven mandou uma resposta estranha	Wallhaven envió una respuesta extraña
+Não achei esse canal no YouTube	No encontré ese canal en YouTube
+Lista do canal: {}	Lista del canal: {}
+O YouTube mandou uma resposta estranha	YouTube envió una respuesta extraña
+Não deu para falar com o Bing	No se pudo conectar con Bing
+A busca falhou	La búsqueda falló
+Não deu para criar a pasta de papéis	No se pudo crear la carpeta de fondos
+Nome de papel inválido	Nombre de fondo no válido
+Esse está marcado como feito por IA. Escolha outro	Este está marcado como hecho por IA. Elige otro
+O servidor não mandou uma imagem	El servidor no envió una imagen
+A imagem veio estragada	La imagen llegó dañada
+Não deu para gravar o papel (disco cheio?)	No se pudo guardar el fondo (¿disco lleno?)
+O Windows não deixou trocar o papel de parede	Windows no permitió cambiar el fondo de pantalla
+Esse monitor não está mais ligado	Ese monitor ya no está conectado
+O papel de parede antigo não está mais lá	El fondo anterior ya no está ahí
+Tela	Pantalla
+Luz noturna	Luz nocturna
+Som	Sonido
+Notificações	Notificaciones
+Energia e bateria	Energía y batería
+Armazenamento	Almacenamiento
+Multitarefa	Multitarea
+Área de transferência	Portapapeles
+Área de trabalho remota	Escritorio remoto
+Sobre o PC	Acerca del PC
+Bluetooth e dispositivos	Bluetooth y dispositivos
+Impressoras	Impresoras
+Mouse	Mouse
+Tamanho e cor do ponteiro	Tamaño y color del puntero
+Monitores: gráficos por aplicativo	Pantallas: gráficos por aplicación
+Hz do monitor	Hz del monitor
+Volume por aplicativo	Volumen por aplicación
+Teclado	Teclado
+Barra de tarefas	Barra de tareas
+Limpar arquivos temporários	Limpiar archivos temporales
+Recuperação	Recuperación
+Ativação do Windows	Activación de Windows
+Uso de dados	Uso de datos
+Rede e internet	Red e internet
+Cores	Colores
+Tela de bloqueio	Pantalla de bloqueo
+Fontes	Fuentes
+Aplicativos padrão	Aplicaciones predeterminadas
+Aplicativos de inicialização	Aplicaciones de inicio
+Contas	Cuentas
+Opções de entrada	Opciones de inicio de sesión
+Data e hora	Fecha y hora
+Idioma e região	Idioma y región
+Modo de jogo	Modo de juego
+Acessibilidade	Accesibilidad
+Privacidade	Privacidad
+Focar por {}	Enfocar por {}
+Timer de {}	Timer de {}
+Anotar “{}” nas tarefas	Anotar “{}” en las tareas
+Marcar “{}” para {}{}	Programar “{}” para {}{}
+Bloquear o PC	Bloquear el PC
+Suspender o PC	Suspender el PC
+Reiniciar o PC	Reiniciar el PC
+Desligar o PC	Apagar el PC
+Sair da conta	Cerrar sesión
+Gerenciador de Tarefas	Administrador de tareas
+Painel de Controle	Panel de control
+Gerenciador de Dispositivos	Administrador de dispositivos
+Gerenciamento de Disco	Administración de discos
+Prompt de Comando	Símbolo del sistema
+Serviços	Servicios
+Editor do Registro	Editor del Registro
+Monitor de Recursos	Monitor de recursos
+Visualizador de Eventos	Visor de eventos
+Informações do Sistema	Información del sistema
+Limpeza de Disco	Liberador de espacio
+Conexões de Rede	Conexiones de red
+Programas e Recursos	Programas y características
+Som (painel antigo)	Sonido (panel clásico)
+Diagnóstico do DirectX	Diagnóstico de DirectX
+Projeto em {}	Proyecto en {}
+Enter copia o resultado	Enter copia el resultado
+Papéis de parede com “{}”	Fondos de pantalla con “{}”
+Papel animado	Fondo animado
+Desligar o papel animado	Apagar el fondo animado
+Tema {}	Tema {}
+Ferramenta do Windows	Herramienta de Windows
+Janela aberta	Ventana abierta
+Configurações	Configuración
+Buscar “{}” na web	Buscar “{}” en la web
+Endereço fora da lista permitida	Dirección fuera de la lista permitida
+O servidor respondeu {}	El servidor respondió {}
+Sem conexão com o servidor	Sin conexión con el servidor
+Arquivo grande demais	Archivo demasiado grande
+A conexão caiu no meio	La conexión se cortó a la mitad
+o servidor respondeu {}	el servidor respondió {}
+demorou demais	tardó demasiado
+sem conexão	sin conexión
+O calendário {} tem dados que não entendi.	El calendario {} tiene datos que no entendí.
+O calendário {} não devolveu um arquivo ICS.	El calendario {} no devolvió un archivo ICS.
+Não deu para baixar o calendário {}: {}	No se pudo descargar el calendario {}: {}
+O Windows não deixou mudar esse rádio	Windows no permitió cambiar esa radio
+O Windows bloqueou o acesso às notificações. Libere em Privacidade > Notificações.	Windows bloqueó el acceso a las notificaciones. Permítelo en Privacidad > Notificaciones.
+Este Windows não deixou ler notificações: {}	Windows no permitió leer las notificaciones: {}
+Nenhuma cidade grande por perto. Escreva o nome da sua.	Ninguna ciudad grande cerca. Escribe el nombre de la tuya.
+A localização está desligada no Windows. Ligue ou escreva a cidade.	La ubicación está apagada en Windows. Actívala o escribe la ciudad.
+O Windows não soube dizer onde está. Escreva a cidade.	Windows no supo decir dónde estás. Escribe la ciudad.
+Não deu para descobrir a cidade. Escreva o nome dela.	No se pudo averiguar la ciudad. Escribe su nombre.
+Barra, busca e Alt+Tab	Barra, búsqueda y Alt+Tab
+Tudo	Todo
+Apps	Apps
+Projetos	Proyectos
+Pastas	Carpetas
+Arquivos	Archivos
+Fotos e vídeos	Fotos y videos
+Serviços do Windows	Servicios de Windows
+Registro	Registro
+Esse endereço não parece certo	Esa dirección no parece correcta
+As cenas .pkg só abrem no Wallpaper Engine. Os de vídeo e de página funcionam aqui	Las escenas .pkg solo abren en Wallpaper Engine. Las de video y de página funcionan aquí
+Esse tipo de arquivo não vira papel animado	Ese tipo de archivo no sirve como fondo animado
+Copie o arquivo para o PC primeiro	Copia el archivo al PC primero
+O endereço precisa começar com https://	La dirección debe empezar con https://
+Cole um link ou escolha um arquivo	Pega un enlace o elige un archivo
+Não achei o vídeo nesse link do YouTube	No encontré el video en ese enlace de YouTube
+Esse arquivo está vazio	Ese archivo está vacío
+Não achei esse arquivo. Ele mudou de lugar ou foi apagado?	No encontré ese archivo. ¿Cambió de lugar o se borró?
+O Windows não deixou abrir esse arquivo	Windows no permitió abrir ese archivo
+Essa imagem é parada, não tem o que animar	Esa imagen es fija, no hay nada que animar
+As cenas do Wallpaper Engine só abrem nele. Vídeo e página funcionam aqui	Las escenas de Wallpaper Engine solo abren ahí. Video y página funcionan aquí
+Não reconheci esse arquivo como vídeo, GIF ou página	No reconocí ese archivo como video, GIF o página
+Vídeo do YouTube	Video de YouTube
+O arquivo não está mais lá	El archivo ya no está ahí
+O papel animado fechou sozinho várias vezes e foi pausado	El fondo animado se cerró solo varias veces y quedó en pausa
+Vídeo, GIF ou página	Video, GIF o página
+Escolher papel animado	Elegir fondo animado
+Esse arquivo não tem imagem	Ese archivo no tiene imagen
+O Windows não sabe tocar esse vídeo. Tente outro formato, como MP4	Windows no sabe reproducir ese video. Prueba otro formato, como MP4
+Não deu para tocar esse vídeo	No se pudo reproducir ese video
+Esse GIF não abriu. Ele pode estar estragado ou ser grande demais	Ese GIF no abrió. Puede estar dañado o ser demasiado grande
+Não deu para tocar: {}	No se pudo reproducir: {}
+Demorou demais para abrir. Confira o link e a internet	Tardó demasiado en abrir. Revisa el enlace y tu internet
+Esse GIF está estragado no meio	Ese GIF está dañado a la mitad
+Esse link do YouTube não parece certo	Ese enlace de YouTube no parece correcto
+Esse vídeo foi apagado ou é particular	Ese video fue borrado o es privado
+O dono desse vídeo não deixa tocar fora do YouTube	El dueño de ese video no permite reproducirlo fuera de YouTube
+Sem conexão com o YouTube	Sin conexión con YouTube
+Não deu para tocar esse vídeo. O arquivo pode estar estragado	No se pudo reproducir ese video. El archivo puede estar dañado
+Não deu para abrir essa imagem	No se pudo abrir esa imagen
+O YouTube não quis tocar esse vídeo	YouTube no quiso reproducir ese video
+A página do papel animado travou	La página del fondo animado se congeló
+Não deu para abrir esse endereço	No se pudo abrir esa dirección
+O navegador embutido do Windows não abriu	El navegador integrado de Windows no abrió
+O YouTube só mostra esse vídeo com login ou idade confirmada	YouTube solo muestra ese video con sesión iniciada o edad confirmada
+Não achei vídeo nesse post. Ele pode ser só imagem ou pedir login	No encontré video en esa publicación. Puede ser solo imagen o pedir sesión
+Moderno escuro	Moderno oscuro
+Moderno claro	Moderno claro
+Instrumento	Instrumento
+Preto puro	Negro puro
+Clássico	Clásico
+Nórdico	Nórdico
+Café	Café
+Papel	Papel
+Céu	Cielo
+Crepúsculo	Crepúsculo
+Mar	Mar
+Folha	Hoja
+Limão	Lima
+Sol	Sol
+Abóbora	Calabaza
+Rubi	Rubí
+Fúcsia	Fucsia
+Rosa	Rosa
+Violeta	Violeta
+Lavanda	Lavanda
+Areia	Arena
+Chocolate	Chocolate
+Ardósia	Pizarra
+Gelo	Hielo
+Idioma	Idioma
+Outro programa está segurando o lugar do Rovy. Reinicie a sessão e tente de novo.	Otro programa está ocupando el lugar de Rovy. Cierra la sesión, vuelve a entrar e inténtalo de nuevo.
+Automático	Automático
+O Rovy não conseguiu abrir. {}	Rovy no pudo abrir. {}
+1 pente	1 módulo
+{} pentes	{} módulos

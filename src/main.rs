@@ -17,6 +17,7 @@ mod demo;
 mod edit;
 mod gfx;
 mod guarda;
+mod idioma;
 mod input;
 mod model;
 mod papel;
@@ -49,6 +50,11 @@ fn main() {
     unsafe {
         let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     }
+    idioma::usar(&match arg(0) {
+        // testes e desenhos saem iguais em qualquer PC
+        "--selftest" | "--ataque" | "--medir" | "--render" => std::env::var("ROVY_IDIOMA").unwrap_or("pt".into()),
+        _ => model::Config::load().idioma,
+    });
     let code = match arg(0) {
         "--guard" => {
             taskbar::guard(arg(1).parse().unwrap_or(0));
@@ -117,8 +123,9 @@ fn run() -> i32 {
                     drop(PostMessageW(Some(h), input::WM_LAUNCHER, WPARAM(0), LPARAM(0)));
                 }
                 Err(_) => {
-                    let t = w!("Outro programa está segurando o lugar do Rovy. Reinicie a sessão e tente de novo.");
-                    MessageBoxW(None, t, w!("Rovy"), MB_ICONWARNING);
+                    let t =
+                        idioma::tr("Outro programa está segurando o lugar do Rovy. Reinicie a sessão e tente de novo.");
+                    MessageBoxW(None, &HSTRING::from(t), w!("Rovy"), MB_ICONWARNING);
                 }
             }
             return 0;
@@ -156,12 +163,7 @@ fn run() -> i32 {
         Err(e) => {
             taskbar::restore();
             unsafe {
-                MessageBoxW(
-                    None,
-                    &HSTRING::from(format!("O Rovy não conseguiu abrir.\n\n{e}")),
-                    w!("Rovy"),
-                    MB_ICONERROR,
-                );
+                MessageBoxW(None, &HSTRING::from(tf!("O Rovy não conseguiu abrir. {}", e)), w!("Rovy"), MB_ICONERROR);
             }
             1
         }

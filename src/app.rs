@@ -7,6 +7,7 @@ use crate::caixa;
 use crate::edit::Edit;
 use crate::gfx::*;
 use crate::guarda::system;
+use crate::idioma::tr;
 use crate::input::{self, WM_LAUNCHER, WM_SWITCH, WM_SWITCH_KEY};
 use crate::model::*;
 use crate::papel::{self, Find, Onde, PaperCmd};
@@ -14,6 +15,7 @@ use crate::parse::{self, Command, clean};
 use crate::search::{self, Index};
 use crate::services::{self, AudioCmd, LinkCmd, LoadCmd, MediaCmd, Msg, NetCmd, Services, WM_SVC};
 use crate::sonda;
+use crate::tf;
 use crate::theme::{Col, Palette};
 use crate::ui::{self, Act, BAR_H, DIAL_W, Hit, Set, Ui};
 use crate::vivo;
@@ -380,12 +382,12 @@ fn monitors() -> Vec<(RECT, f32)> {
 fn surface(g: &Gfx, i: usize) -> Result<Surf> {
     let k = K::of(i);
     let name = match k {
-        K::Bar(_) => "Barra",
-        K::Dial(_) => "Mostrador",
-        K::Panel => "Painel",
-        K::Search => "Busca",
-        K::Switch => "Janelas abertas",
-        K::Peek => "Prévia",
+        K::Bar(_) => tr("Barra"),
+        K::Dial(_) => tr("Mostrador"),
+        K::Panel => tr("Painel"),
+        K::Search => tr("Busca"),
+        K::Switch => tr("Janelas abertas"),
+        K::Peek => tr("Prévia"),
     };
     unsafe {
         let inst = GetModuleHandleW(None)?;
@@ -2247,7 +2249,7 @@ impl App {
                         (self.m.day, self.m.month) = (e.start.date(), e.start.date());
                         self.m.st.events.push(e);
                     }
-                    None => self.flash(Flash::Info("Falta o nome do evento".into())),
+                    None => self.flash(Flash::Info(tr("Falta o nome do evento").into())),
                 }
             }
             Input::Wall => {
@@ -2258,7 +2260,7 @@ impl App {
             Input::City => self.m.cfg.cidade = t,
             Input::Github => self.m.cfg.github = t.trim_start_matches('@').into(),
             Input::Ics if t.starts_with("https://") || t.starts_with("webcal://") => self.m.cfg.calendarios.push(t),
-            Input::Ics if !t.is_empty() => self.flash(Flash::Info("O endereço ICS começa com https://".into())),
+            Input::Ics if !t.is_empty() => self.flash(Flash::Info(tr("O endereço ICS começa com https://").into())),
             _ => return,
         }
         self.saved();
@@ -2442,11 +2444,11 @@ impl App {
     fn launch(&mut self, p: &Pin) {
         *self.m.st.launches.entry(p.id.clone()).or_default() += 1;
         self.unsaved = true;
-        self.start(search::ways(p), format!("Não deu para abrir {}", p.name));
+        self.start(search::ways(p), tf!("Não deu para abrir {}", p.name));
     }
 
     fn open(&mut self, target: &str) {
-        self.start(vec![target.into()], "Não deu para abrir".into());
+        self.start(vec![target.into()], tr("Não deu para abrir").into());
     }
 
     fn start(&self, targets: Vec<String>, sorry: String) {
@@ -2460,7 +2462,7 @@ impl App {
         if !self.live || set_clipboard(s, secret) {
             self.flash(Flash::Copied);
         } else {
-            self.flash(Flash::Info("Outro app está usando a área de transferência".into()));
+            self.flash(Flash::Info(tr("Outro app está usando a área de transferência").into()));
         }
     }
 
@@ -2470,13 +2472,13 @@ impl App {
             Command::Todo(text) => {
                 let now = Local::now().naive_local();
                 let t = Todo::new(text, now);
-                let said = t.at.map(|a| format!("Lembro {}", ui::when(a, now)));
+                let said = t.at.map(|a| tf!("Lembro {}", ui::when(a, now)));
                 self.m.st.todos.push(t);
                 self.saved();
-                self.flash(Flash::Info(said.unwrap_or("Anotado nas tarefas".into())));
+                self.flash(Flash::Info(said.unwrap_or(tr("Anotado nas tarefas").into())));
             }
             Command::Event(e) => {
-                self.flash(Flash::Info(format!("Marcado para {}", ui::day_name(e.start.date()))));
+                self.flash(Flash::Info(tf!("Marcado para {}", ui::day_name(e.start.date()))));
                 self.m.st.events.push(e);
                 self.saved();
             }
@@ -2673,7 +2675,7 @@ impl App {
                 // já estava aberto antes de nós e não contou como avisar do clique
                 let of = |w: &&Win| w.exe.to_lowercase().ends_with(&format!("\\{}", t.exe));
                 let Some(w) = self.m.wins.iter().find(of).map(|w| w.hwnd) else {
-                    return self.flash(Flash::Info(format!("Reabra {} para usar este ícone", t.app)));
+                    return self.flash(Flash::Info(tf!("Reabra {} para usar este ícone", t.app)));
                 };
                 let key = self.m.apps.iter().find(|a| a.wins.contains(&w)).map(|a| a.key.clone());
                 return match key.filter(|_| how == crate::tray::Click::Right) {
@@ -3048,6 +3050,12 @@ impl App {
                 self.open(u);
             }
             Act::Theme(l) => self.theme(l),
+            Act::Idioma(c) => {
+                self.m.cfg.idioma = c.into();
+                crate::idioma::usar(c);
+                self.saved();
+                [BAR, DIAL, K::Panel].into_iter().for_each(|k| self.dirty(k));
+            }
             Act::Vidro(c) => {
                 self.m.cfg.cor_do_vidro = c;
                 self.reskin();
@@ -3260,7 +3268,7 @@ impl App {
             }
             Set::Autostart => {
                 if self.live && !services::set_autostart(!self.m.autostart) {
-                    return self.flash(Flash::Info("O Windows não deixou mudar o início automático".into()));
+                    return self.flash(Flash::Info(tr("O Windows não deixou mudar o início automático").into()));
                 }
                 self.m.autostart ^= true;
             }
@@ -3298,11 +3306,11 @@ impl App {
 
     fn toggle_pin(&mut self, p: Pin) {
         let say = match self.m.cfg.pinned(&p) {
-            Some(i) => format!("{} saiu da barra", self.m.cfg.fixados.remove(i).name),
-            None if self.m.cfg.fixados.len() >= 60 => "A barra já tem fixados demais".into(),
+            Some(i) => tf!("{} saiu da barra", self.m.cfg.fixados.remove(i).name),
+            None if self.m.cfg.fixados.len() >= 60 => tr("A barra já tem fixados demais").into(),
             None => {
                 self.m.cfg.fixados.push(p.clone());
-                format!("{} fixado na barra", p.name)
+                tf!("{} fixado na barra", p.name)
             }
         };
         self.saved();
@@ -3425,7 +3433,7 @@ impl App {
             USED.with_borrow(|u| by_use(&mut w, u));
             if w.is_empty() {
                 input::SWITCHING.store(false, Relaxed);
-                return self.flash(Flash::Info("Nenhuma janela aberta".into()));
+                return self.flash(Flash::Info(tr("Nenhuma janela aberta").into()));
             }
             // A primeira da lista só é "a atual" se ela estiver mesmo na frente.
             let owner = unsafe { GetAncestor(fg, GA_ROOTOWNER) };
@@ -3587,7 +3595,7 @@ impl App {
                 self.saved();
             }
             Ok(_) => {}
-            Err(_) => self.flash(Flash::Info("Esse arquivo não está mais lá".into())),
+            Err(_) => self.flash(Flash::Info(tr("Esse arquivo não está mais lá").into())),
         }
         self.dirty(DIAL);
     }
@@ -3826,7 +3834,7 @@ impl App {
         if let Some(c) = vivo::canal(&fonte) {
             let known = self.m.st.canais.iter().any(|k| k.id == c);
             if !known && self.m.st.canais.len() >= 12 {
-                self.m.walls.error = Some("Já são 12 canais. Tire um para pôr outro".into());
+                self.m.walls.error = Some(tr("Já são 12 canais. Tire um para pôr outro").into());
                 return self.dirty(K::Panel);
             }
             (self.m.walls.cat, self.m.walls.q) = (papel::Cat::Vivos, String::new());
@@ -4059,9 +4067,9 @@ impl App {
                 }
             }
             Msg::Killed(name, done, denied) => self.flash(Flash::Info(match (done, denied) {
-                (_, 1..) => format!("{name} é de administrador: use o Gerenciador"),
-                (0, _) => format!("{name} já tinha fechado"),
-                _ => format!("{name} encerrado"),
+                (_, 1..) => tf!("{} é de administrador: use o Gerenciador", name),
+                (0, _) => tf!("{} já tinha fechado", name),
+                _ => tf!("{} encerrado", name),
             })),
             Msg::Tray(mut t) => {
                 // cada ícone tem lugar fixo: quem sai e volta não empurra os outros
@@ -4085,7 +4093,7 @@ impl App {
             Msg::Hitch(mut h) => {
                 let s = &self.m.sys;
                 if let Some(p) = s.procs.iter().max_by(|a, b| a.cpu.total_cmp(&b.cpu)).filter(|p| p.cpu >= 0.05) {
-                    h.top = format!("{}, {:.0}% da CPU", p.name, p.cpu * 100.0);
+                    h.top = tf!("{}, {:.0}% da CPU", p.name, p.cpu * 100.0);
                 }
                 if self.live {
                     let mem = s.mem_used as f64 / s.mem_total.max(1) as f64 * 100.0;
@@ -5269,6 +5277,23 @@ fn usability(a: &mut App, check: &mut dyn FnMut(bool, &str)) {
     check(a.m.edit.picked(&a.m.search.q) == "seleção", "arrastar o mouse seleciona o texto");
     a.dismiss();
     run(a, 400);
+
+    // ---- idiomas
+    for (code, q, want) in
+        [("en", "task manager", "Task Manager"), ("es", "administrador de tareas", "Administrador de tareas")]
+    {
+        a.act(K::Panel, Act::Idioma(code));
+        a.toggle_search();
+        write(a, K::Search, q);
+        run(a, 60);
+        let first = a.m.search.found.first().map(|i| i.title.clone()).unwrap_or_default();
+        check(first == want && a.m.cfg.idioma == code, "trocar o idioma troca a busca na hora");
+        a.dismiss();
+        run(a, 300);
+    }
+    a.act(K::Panel, Act::Idioma("en"));
+    check(crate::parse::calc("1,200.5 * 2") == Some(2401.0), "em inglês a vírgula separa os milhares");
+    a.act(K::Panel, Act::Idioma("pt"));
 
     // ---- uma coisa aberta por vez, e cliques demais
     a.set_dial(0, true);

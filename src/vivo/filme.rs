@@ -1,6 +1,7 @@
 //! Vídeo pelo Media Foundation, decodificado na placa, e GIF quadro a quadro.
 
 use super::palco::Placa;
+use crate::idioma::tr;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering::Relaxed};
 use std::time::Duration;
@@ -84,12 +85,12 @@ impl Filme {
     pub fn erro(&self) -> Option<String> {
         if self.est.load(Relaxed) & ERRO == 0 {
             // só som também não serve de papel de parede
-            return self.cego().then(|| "Esse arquivo não tem imagem".into());
+            return self.cego().then(|| tr("Esse arquivo não tem imagem").into());
         }
         let code = unsafe { self.e.GetError().map(|e| e.GetErrorCode()) }.unwrap_or_default();
         Some(match i32::from(code) {
-            4 => "O Windows não sabe tocar esse vídeo. Tente outro formato, como MP4".into(),
-            _ => "Não deu para tocar esse vídeo".into(),
+            4 => tr("O Windows não sabe tocar esse vídeo. Tente outro formato, como MP4").into(),
+            _ => tr("Não deu para tocar esse vídeo").into(),
         })
     }
 

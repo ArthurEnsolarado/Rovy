@@ -1,5 +1,6 @@
 //! Janelas abertas: listar, focar, fechar, descobrir de que app são.
 
+use crate::idioma::tr;
 use crate::model::{Pin, Win};
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -184,9 +185,9 @@ pub fn friendly(exe: &str) -> String {
     }
     let raw = stem(exe);
     match raw.to_lowercase().as_str() {
-        "svchost" => return "Serviços do Windows".into(),
-        "system" => return "Sistema".into(),
-        "registry" => return "Registro".into(),
+        "svchost" => return tr("Serviços do Windows").into(),
+        "system" => return tr("Sistema").into(),
+        "registry" => return tr("Registro").into(),
         r if r.starts_with("rovy") => return "Rovy".into(),
         _ => {}
     }

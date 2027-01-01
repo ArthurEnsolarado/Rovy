@@ -1,0 +1,578 @@
+Buscar e abrir	Search and open
+{} livres	{} free
+Clima	Weather
+{}, {:.0}° em {}	{}, {:.0}° in {}
+Livre	Free
+Tarefas: {} em aberto	Tasks: {} open
+Timer	Timer
+Moedas	Crypto
+{} hoje	{} today
+Controles rápidos	Quick controls
+Minimizar este monitor. Botão direito: todos	Minimize this monitor. Right-click: all of them
+Mais instrumentos	More gauges
+Bandeja	Tray
+Clique para copiar	Click to copy
+Copiado	Copied
+Fim do foco: {}	Focus over: {}
+Foco concluído, hora da pausa	Focus done, time for a break
+O tempo acabou	Time is up
+Conectado	Connected
+Arquivo guardado aqui	File kept here
+{} arquivos guardados aqui	{} files kept here
+em {} min	in {} min
+Foco	Focus
+Mostrador	Dial
+Anterior	Previous
+Próxima	Next
+Voltar o som da música	Unmute the music
+Silenciar só a música	Mute only the music
+Abrir a agenda	Open the calendar
+Ver o clima: {}	See the weather: {}
+Escolher a cidade	Choose the city
+Escolher cidade…	Choose city…
+{} de {}	{} {}
+Mês anterior	Previous month
+Próximo mês	Next month
+Pausar	Pause
+Tocar	Play
+Posição da música	Song position
+nada marcado	nothing planned
+dia todo	all day
+Concluir: {}	Complete: {}
+Abrir ou arrastar {}	Open or drag {}
+Tirar daqui	Remove from here
+Focar 25	Focus 25
+Pausar o timer	Pause the timer
+Continuar o timer	Resume the timer
+Encerrar o timer	End the timer
+um animado	an animated one
+um papel parado	a still wallpaper
+Trocar só na tela {}, que está com {}	Change only screen {}, which has {}
+O próximo papel entra em todas as telas	The next wallpaper goes on every screen
+Uma imagem só, atravessando as telas	One image across the screens
+O próximo papel entra só na tela {}	The next wallpaper goes only on screen {}
+Todas as telas	All screens
+O papel inteiro em cada tela	The whole wallpaper on each screen
+Estender	Span
+Uma imagem só atravessando todas	One image across all of them
+Na sua tela agora	On your screen now
+Papéis de parede	Wallpapers
+Baixados	Saved
+Baixados  {}	Saved  {}
+Descobrir	Discover
+Papéis novos, da internet	New wallpapers from the internet
+Os que já estão no PC	The ones already on this PC
+Animados	Animated
+Vídeo, GIF, YouTube e X	Video, GIF, YouTube and X
+Procurar na internet: totoro, lago…	Search the internet: totoro, lake…
+Sortear um	Surprise me
+Abrir pasta	Open folder
+Voltar ao meu	Restore mine
+Cole um link: vídeo ou canal do YouTube, X, um site…	Paste a link: YouTube video or channel, X, a website…
+Escolher arquivo…	Choose file…
+Desligar	Turn off
+Mostrar miniaturas	Show thumbnails
+Esconder miniaturas	Hide thumbnails
+Tirar canal	Remove
+Guardados	Kept
+1 papel, {}	1 wallpaper, {}
+{} papéis, {} no total. Os mais novos primeiro	{} wallpapers, {} in total. Newest first
+Todos	All
+Só nas cores do tema {}	Only in the colors of the {} theme
+Quase nada com “{}”. Mostrando “{}”	Almost nothing for “{}”. Showing “{}”
+Resultados de “{}”	Results for “{}”
+Escolhidos para combinar com o {}	Picked to go with {}
+As fotos mais recentes do Bing, em 4K	The latest Bing photos, in 4K
+Esse canal não tem vídeo recente	This channel has no recent videos
+Escolha um vídeo ou GIF do PC, ou cole um link. O que você usar fica guardado aqui.	Choose a video or GIF from your PC, or paste a link. What you use is kept here.
+Nada baixado ainda. O que você escolher em Descobrir fica guardado aqui.	Nothing saved yet. What you pick in Discover is kept here.
+Nada encontrado. Tente outra palavra.	Nothing found. Try another word.
+Usar este papel. {}{}	Use this wallpaper. {}{}
+. Já está no PC	. Already on this PC
+Apagar do PC (vai para a Lixeira)	Delete from this PC (goes to the Recycle Bin)
+Tirar da lista (o arquivo continua no PC)	Remove from the list (the file stays on your PC)
+Aplicando…	Applying…
+Baixando {:.0}%	Downloading {:.0}%
+No PC	Saved
+Do Wallhaven, do Danbooru e do Wikimedia Commons, só conteúdo livre.	From Wallhaven, Danbooru and Wikimedia Commons, safe content only.
+Do Wallhaven e do Danbooru, só conteúdo livre.	From Wallhaven and Danbooru, safe content only.
+Do Wallhaven e do Wikimedia Commons.	From Wallhaven and Wikimedia Commons.
+Do Wallhaven e da NASA.	From Wallhaven and NASA.
+Do Wallhaven e do Museu de Arte de Cleveland, em domínio público.	From Wallhaven and the Cleveland Museum of Art, in the public domain.
+Fotos do Bing, para uso como papel de parede.	Bing photos, for use as wallpaper.
+Links tocam pela internet: o site sabe que você abriu. Os do X passam pelo vxtwitter e ficam no PC.	Links play over the internet: the site knows you opened them. X links go through vxtwitter and stay on your PC.
+Imagens do wallhaven.cc, só conteúdo livre.	Images from wallhaven.cc, safe content only.
+Baixando… {}%	Downloading… {}%
+Abrindo…	Opening…
+Ligado agora	On now
+Ligar o som do papel	Turn on the wallpaper sound
+Tirar o som do papel	Mute the wallpaper
+Volume do papel	Wallpaper volume
+Mudo	Muted
+GIF não tem som	GIFs have no sound
+Velocidade	Speed
+Original	Original
+Máximo de quadros por segundo	Maximum frames per second
+Quadros por segundo: quem decide é o site	Frames per second: the site decides
+Total	Full
+Alta	High
+Média	Medium
+Leve	Light
+Qualidade	Quality
+Encher	Fill
+Inteiro	Fit
+Esticar	Stretch
+Na tela	On screen
+Coberto ou em jogo	Covered or in a game
+Com janela aberta	With a window open
+Nunca	Never
+Parado, ele não gasta vídeo nem processador.	While paused it uses no graphics card or processor.
+Só anda com a área de trabalho livre.	Only runs when the desktop is clear.
+Anda até com um jogo aberto. Gasta mais.	Runs even with a game open. Uses more.
+1 hora	1 hour
+1 dia	1 day
+Trocar sozinho	Change by itself
+Texto	Text
+Minimizada	Minimized
+segunda	Monday
+terça	Tuesday
+quarta	Wednesday
+quinta	Thursday
+sexta	Friday
+sábado	Saturday
+domingo	Sunday
+janeiro	January
+fevereiro	February
+março	March
+abril	April
+maio	May
+junho	June
+julho	July
+agosto	August
+setembro	September
+outubro	October
+novembro	November
+dezembro	December
+amanhã {}	tomorrow {}
+{}, {} de {}	{0}, {2} {1}
+Céu limpo	Clear sky
+Quase limpo	Mostly clear
+Parcialmente nublado	Partly cloudy
+Nublado	Cloudy
+Neblina	Fog
+Garoa	Drizzle
+Chuva	Rain
+Neve	Snow
+Pancadas de chuva	Showers
+Tempestade	Thunderstorm
+Sem descrição	No description
+Timer e foco	Timer and focus
+Na busca, escreva “timer 1h30” ou “foco 50” para outro tempo.	In search, type “timer 1h30” or “focus 50” for another length.
+seg	Mon
+ter	Tue
+qua	Wed
+qui	Thu
+sex	Fri
+sáb	Sat
+dom	Sun
+Nada marcado	Nothing planned
+Apagar evento	Delete event
+Marcar, como “dentista sex 14h30”	Add, like “dentist Fri 2:30pm”
+Sua cidade	Your city
+Procurando…	Searching…
+Usar a cidade mais próxima	Use the nearest city
+Abrir a localização do Windows	Open Windows location settings
+A posição é comparada com uma lista de cidades aqui no PC e esquecida. Só a cidade vai para o Open-Meteo, que faz a previsão.	Your position is compared with a list of cities here on your PC and forgotten. Only the city goes to Open-Meteo, which makes the forecast.
+Sem previsão ainda. Confira o nome da cidade e a internet.	No forecast yet. Check the city name and your internet.
+Sensação de {:.0}°, umidade {:.0}%, vento {:.0} km/h	Feels like {:.0}°, humidity {:.0}%, wind {:.0} km/h
+Parte colorida: chance de chuva	Colored part: chance of rain
+Tarefas	Tasks
+Limpar concluídas	Clear completed
+Anotar uma tarefa	Write down a task
+Escreva a hora junto que eu lembro: “remédio 22h”, “ligar em 20 min”.	Add a time and I will remind you: “medicine 10pm”, “call in 20 min”.
+Reabrir	Reopen
+Concluir	Complete
+Lembrar ou focar	Remind or focus
+Apagar tarefa	Delete task
+Sem hora	No time
+Amanhã	Tomorrow
+Focar	Focus
+Tempo de tela	Screen time
+A contagem de hoje começou agora. Ela fica só neste PC.	Today's count has just started. It stays on this PC.
+Relógios do mundo	World clocks
+Fuso desconhecido: {}	Unknown time zone: {}
+ontem	yesterday
+hoje	today
+amanhã	tomorrow
+Sem cotação ainda. Os preços vêm do CoinGecko a cada 5 minutos.	No prices yet. They come from CoinGecko every 5 minutes.
+{} {}% em 24 h	{} {}% in 24 h
+Seu usuário	Your username
+Mostra só atividade pública, sem senha nem token.	Shows public activity only, with no password or token.
+Sem resposta do GitHub ainda.	No answer from GitHub yet.
+Hoje	Today
+Últimos 14 dias	Last 14 days
+Controles	Controls
+Configurar o Rovy	Rovy settings
+Ligar o som	Unmute
+Silenciar	Mute
+Volume	Volume
+Brilho	Brightness
+Sem conexão	No connection
+Rede	Network
+Tema escuro do Windows	Windows dark theme
+Desligar animado	Turn off animated
+Temas	Themes
+Tema: {}	Theme: {}
+Tecla Win abre a busca	Win key opens search
+Win com outra tecla segue igual	Win plus another key stays the same
+Alt+Tab com busca	Alt+Tab with search
+Em tela cheia vale o do Windows	In full screen the Windows one is used
+Esconder a barra do Windows	Hide the Windows taskbar
+Ela volta quando o Rovy fecha	It comes back when Rovy closes
+Barra em todos os monitores	Bar on every monitor
+Desligado, fica só no principal	Off: only on the main one
+Nome no centro	Name in the center
+Ao passar o mouse, em vez de embaixo do item	On hover, instead of below the item
+Player na barra	Player on the bar
+Entre os apps e o centro, quando há música	Between the apps and the center, when music plays
+Navegador no player	Browser in the player
+YouTube e outras abas, além dos apps de música	YouTube and other tabs, besides music apps
+Abrir junto com o Windows	Start with Windows
+Letra da música	Song lyrics
+Envia título e artista ao LRCLIB	Sends title and artist to LRCLIB
+Mensagens e códigos	Messages and codes
+Lê notificações, nada sai do PC	Reads notifications, nothing leaves the PC
+Cidade do clima	City for the weather
+1 calendário ligado	1 calendar connected
+{} calendários ligados	{} calendars connected
+Endereço ICS da agenda	Calendar ICS address
+Desligar calendários	Disconnect calendars
+Google Agenda e Outlook têm um endereço ICS secreto nas configurações do calendário.	Google Calendar and Outlook have a secret ICS address in the calendar settings.
+Instrumentos na barra	Gauges on the bar
+na barra	on the bar
+fora da barra	off the bar
+Abrir config.toml	Open config.toml
+Fechar Rovy	Close Rovy
+Cor do vidro: a do papel	Glass color: from the wallpaper
+Cor do vidro: {}	Glass color: {}
+a do papel de parede	from the wallpaper
+Vidro na cor {}	Glass color {}
+Usar o tema {}	Use the {} theme
+texto	text
+Escolher papel de parede	Choose wallpaper
+Voltar ao meu papel de parede	Restore my wallpaper
+busca tudo	searches everything
+troca, e digitar filtra	switches, and typing filters
+Na barra	On the bar
+botão direito ajusta	right-click to adjust
+App fechado	App closed
+As janelas dele já foram fechadas.	Its windows are already closed.
+Ir para {}	Go to {}
+Fechar esta janela	Close this window
+Nova janela	New window
+Desafixar	Unpin
+Fixar na barra	Pin to the bar
+Desafixar da barra	Unpin from the bar
+Nenhum programa deixou um ícone aqui.	No program has left an icon here.
+Aberto antes do Rovy	Opened before Rovy
+Aberto em segundo plano	Running in the background
+Menu do programa	Program menu
+Clique abre o programa. Os três pontos, ou o botão direito, abrem o menu dele.	Click opens the program. The three dots, or right-click, open its menu.
+Atalhos	Shortcuts
+Explorador de Arquivos	File Explorer
+Configurações do Windows	Windows Settings
+Aplicativos instalados	Installed apps
+Instrumentos	Gauges
+Todos os instrumentos cabem na barra.	All the gauges fit on the bar.
+A ordem em Configurar define quem fica na barra.	The order in Settings decides which ones stay on the bar.
+Widget removido	Widget removed
+Este widget quer rodar o comando abaixo no seu PC. Só permita se souber o que ele faz.	This widget wants to run the command below on your PC. Only allow it if you know what it does.
+Permitir este comando	Allow this command
+Resultado de “{}”, a cada {}.	Result of “{}”, every {}.
+Música	Music
+Música sem som	Music is muted
+Volume da música	Music volume
+Mostrar a letra	Show lyrics
+Envia título e artista ao LRCLIB.	Sends title and artist to LRCLIB.
+Procurando a letra…	Looking for the lyrics…
+Sem letra sincronizada para esta música.	No synced lyrics for this song.
+Ir para: {}	Go to: {}
+Clique aqui para digitar	Click here to type
+Apps, projetos, pastas, arquivos, contas	Apps, projects, folders, files, math
+Tab troca	Tab switches
+Digite, por exemplo:   “18% de 240”   “timer 10 min”   “projetos”      Botão direito num app: fixar	Type, for example:   “18% of 240”   “timer 10 min”   “projects”      Right-click an app: pin
+{}? Enter de novo confirma	{}? Enter again to confirm
+Copiar	Copy
+Ir	Go
+Confirmar	Confirm
+Fazer	Run
+Usar	Use
+Ver	View
+Abrir	Open
+Procurando seus projetos nos discos…	Looking for your projects on the drives…
+Digite o nome, ou parte dele	Type the name, or part of it
+Nada com “{}” em {}	Nothing with “{}” in {}
+Ctrl+Enter ou botão direito: mostrar na pasta	Ctrl+Enter or right-click: show in folder
+Às {}, {}.	At {}, {}.
+Memória quase cheia. Quem mais usa: {}.	Memory almost full. Using the most: {}.
+Processador no limite. Quem mais usa: {}.	Processor maxed out. Using the most: {}.
+Disco quase cheio.	Disk almost full.
+Nada no limite agora.	Nothing at its limit right now.
+Sistema	System
+Abrir Gerenciador	Open Task Manager
+Processador	Processor
+em uso	in use
+{} núcleos, {} threads	{} cores, {} threads
+{} processos	{} processes
+últimos 2 minutos	last 2 minutes
+Memória RAM	RAM
+Confirmada {} de {}	Committed {} of {}
+{} em uso, {} livres	{} in use, {} free
+Placa de vídeo	Graphics card
+{} de {} de memória de vídeo	{} of {} video memory
+Disco C:	Disk C:
+cheio	full
+Lendo {}/s, gravando {}/s	Reading {}/s, writing {}/s
+{} livres de {}	{} free of {}
+Baixando {}/s, enviando {}/s	Down {}/s, up {}/s
+Programas mais pesados	Heaviest programs
+Ordenar por processador	Sort by processor
+Ordenar por memória	Sort by memory
+Vídeo	GPU
+Ordenar por placa de vídeo	Sort by graphics card
+Opções de {}	Options for {}
+Mostrar	Show
+Encerrar mesmo?	Really end?
+Encerrar	End
+Ver no Gerenciador	See in Task Manager
+Digite parte do nome para filtrar	Type part of the name to filter
+Nenhuma janela com esse nome	No window with that name
+Barra	Bar
+Painel	Panel
+Busca	Search
+Janelas abertas	Open windows
+Prévia	Preview
+Falta o nome do evento	The event needs a name
+O endereço ICS começa com https://	The ICS address starts with https://
+Não deu para abrir {}	Could not open {}
+Não deu para abrir	Could not open it
+Outro app está usando a área de transferência	Another app is using the clipboard
+Lembro {}	I will remind you {}
+Anotado nas tarefas	Added to your tasks
+Marcado para {}	Added for {}
+Reabra {} para usar este ícone	Reopen {} to use this icon
+O Windows não deixou mudar o início automático	Windows did not allow changing automatic start
+{} saiu da barra	{} was unpinned
+A barra já tem fixados demais	The bar already has too many pins
+{} fixado na barra	{} pinned to the bar
+Nenhuma janela aberta	No open windows
+Esse arquivo não está mais lá	That file is no longer there
+Já são 12 canais. Tire um para pôr outro	There are 12 channels already. Remove one to add another
+{} é de administrador: use o Gerenciador	{} runs as administrator: use Task Manager
+{} já tinha fechado	{} had already closed
+{} encerrado	{} ended
+{}, {:.0}% da CPU	{}, {:.0}% of the CPU
+Papel de parede	Wallpaper
+Memória	Memory
+Disco	Disk
+Agenda	Calendar
+o PC inteiro travou	the whole PC froze
+o Rovy travou	Rovy froze
+{} por {:.1} s	{} for {:.1} s
+. Mais pesado na hora: {}	. Heaviest at the time: {}
+respondendo a um clique ou aviso	answering a click or notice
+desenhando	drawing
+esperando a placa de vídeo	waiting for the graphics card
+Do tema	For the theme
+Anime	Anime
+Natureza	Nature
+Espaço	Space
+Cidade	City
+Jogos	Games
+Carros	Cars
+Minimalista	Minimalist
+Arte digital	Digital art
+Pinturas	Paintings
+Foto do dia	Photo of the day
+Buscas	Searches
+Outros	Other
+Muitas buscas seguidas. Espere um minuto.	Too many searches in a row. Wait a minute.
+O Wallhaven mandou uma resposta estranha	Wallhaven sent a strange answer
+Não achei esse canal no YouTube	Could not find that channel on YouTube
+Lista do canal: {}	Channel list: {}
+O YouTube mandou uma resposta estranha	YouTube sent a strange answer
+Não deu para falar com o Bing	Could not reach Bing
+A busca falhou	The search failed
+Não deu para criar a pasta de papéis	Could not create the wallpaper folder
+Nome de papel inválido	Invalid wallpaper name
+Esse está marcado como feito por IA. Escolha outro	This one is tagged as made by AI. Pick another
+O servidor não mandou uma imagem	The server did not send an image
+A imagem veio estragada	The image arrived damaged
+Não deu para gravar o papel (disco cheio?)	Could not save the wallpaper (disk full?)
+O Windows não deixou trocar o papel de parede	Windows did not allow changing the wallpaper
+Esse monitor não está mais ligado	That monitor is no longer connected
+O papel de parede antigo não está mais lá	The old wallpaper is no longer there
+Tela	Display
+Luz noturna	Night light
+Som	Sound
+Notificações	Notifications
+Energia e bateria	Power and battery
+Armazenamento	Storage
+Multitarefa	Multitasking
+Área de transferência	Clipboard
+Área de trabalho remota	Remote desktop
+Sobre o PC	About this PC
+Bluetooth e dispositivos	Bluetooth and devices
+Impressoras	Printers
+Mouse	Mouse
+Tamanho e cor do ponteiro	Pointer size and color
+Monitores: gráficos por aplicativo	Displays: graphics per app
+Hz do monitor	Monitor refresh rate (Hz)
+Volume por aplicativo	Volume per app
+Teclado	Keyboard
+Barra de tarefas	Taskbar
+Limpar arquivos temporários	Clean temporary files
+Recuperação	Recovery
+Ativação do Windows	Windows activation
+Uso de dados	Data usage
+Rede e internet	Network and internet
+Cores	Colors
+Tela de bloqueio	Lock screen
+Fontes	Fonts
+Aplicativos padrão	Default apps
+Aplicativos de inicialização	Startup apps
+Contas	Accounts
+Opções de entrada	Sign-in options
+Data e hora	Date and time
+Idioma e região	Language and region
+Modo de jogo	Game mode
+Acessibilidade	Accessibility
+Privacidade	Privacy
+Focar por {}	Focus for {}
+Timer de {}	Timer for {}
+Anotar “{}” nas tarefas	Add “{}” to your tasks
+Marcar “{}” para {}{}	Add “{}” for {}{}
+Bloquear o PC	Lock the PC
+Suspender o PC	Put the PC to sleep
+Reiniciar o PC	Restart the PC
+Desligar o PC	Shut down the PC
+Sair da conta	Sign out
+Gerenciador de Tarefas	Task Manager
+Painel de Controle	Control Panel
+Gerenciador de Dispositivos	Device Manager
+Gerenciamento de Disco	Disk Management
+Prompt de Comando	Command Prompt
+Serviços	Services
+Editor do Registro	Registry Editor
+Monitor de Recursos	Resource Monitor
+Visualizador de Eventos	Event Viewer
+Informações do Sistema	System Information
+Limpeza de Disco	Disk Cleanup
+Conexões de Rede	Network Connections
+Programas e Recursos	Programs and Features
+Som (painel antigo)	Sound (classic panel)
+Diagnóstico do DirectX	DirectX Diagnostics
+Projeto em {}	Project in {}
+Enter copia o resultado	Enter copies the result
+Papéis de parede com “{}”	Wallpapers of “{}”
+Papel animado	Animated wallpaper
+Desligar o papel animado	Turn off the animated wallpaper
+Tema {}	{} theme
+Ferramenta do Windows	Windows tool
+Janela aberta	Open window
+Configurações	Settings
+Buscar “{}” na web	Search the web for “{}”
+Endereço fora da lista permitida	Address not on the allowed list
+O servidor respondeu {}	The server answered {}
+Sem conexão com o servidor	No connection to the server
+Arquivo grande demais	File too large
+A conexão caiu no meio	The connection dropped midway
+o servidor respondeu {}	the server answered {}
+demorou demais	it took too long
+sem conexão	no connection
+O calendário {} tem dados que não entendi.	Calendar {} has data I could not read.
+O calendário {} não devolveu um arquivo ICS.	Calendar {} did not return an ICS file.
+Não deu para baixar o calendário {}: {}	Could not download calendar {}: {}
+O Windows não deixou mudar esse rádio	Windows did not allow changing that radio
+O Windows bloqueou o acesso às notificações. Libere em Privacidade > Notificações.	Windows blocked access to notifications. Allow it in Privacy > Notifications.
+Este Windows não deixou ler notificações: {}	Windows did not allow reading notifications: {}
+Nenhuma cidade grande por perto. Escreva o nome da sua.	No large city nearby. Type the name of yours.
+A localização está desligada no Windows. Ligue ou escreva a cidade.	Location is off in Windows. Turn it on or type the city.
+O Windows não soube dizer onde está. Escreva a cidade.	Windows could not tell where you are. Type the city.
+Não deu para descobrir a cidade. Escreva o nome dela.	Could not find out the city. Type its name.
+Barra, busca e Alt+Tab	Bar, search and Alt+Tab
+Tudo	All
+Apps	Apps
+Projetos	Projects
+Pastas	Folders
+Arquivos	Files
+Fotos e vídeos	Photos and videos
+Serviços do Windows	Windows services
+Registro	Registry
+Esse endereço não parece certo	That address does not look right
+As cenas .pkg só abrem no Wallpaper Engine. Os de vídeo e de página funcionam aqui	.pkg scenes only open in Wallpaper Engine. Video and web ones work here
+Esse tipo de arquivo não vira papel animado	That kind of file cannot be an animated wallpaper
+Copie o arquivo para o PC primeiro	Copy the file to your PC first
+O endereço precisa começar com https://	The address must start with https://
+Cole um link ou escolha um arquivo	Paste a link or choose a file
+Não achei o vídeo nesse link do YouTube	Could not find the video in that YouTube link
+Esse arquivo está vazio	That file is empty
+Não achei esse arquivo. Ele mudou de lugar ou foi apagado?	Could not find that file. Was it moved or deleted?
+O Windows não deixou abrir esse arquivo	Windows did not allow opening that file
+Essa imagem é parada, não tem o que animar	That image is still, there is nothing to animate
+As cenas do Wallpaper Engine só abrem nele. Vídeo e página funcionam aqui	Wallpaper Engine scenes only open there. Video and web pages work here
+Não reconheci esse arquivo como vídeo, GIF ou página	Could not recognize that file as a video, GIF or page
+Vídeo do YouTube	YouTube video
+O arquivo não está mais lá	The file is no longer there
+O papel animado fechou sozinho várias vezes e foi pausado	The animated wallpaper closed by itself several times and was paused
+Vídeo, GIF ou página	Video, GIF or page
+Escolher papel animado	Choose animated wallpaper
+Esse arquivo não tem imagem	That file has no picture
+O Windows não sabe tocar esse vídeo. Tente outro formato, como MP4	Windows cannot play that video. Try another format, like MP4
+Não deu para tocar esse vídeo	Could not play that video
+Esse GIF não abriu. Ele pode estar estragado ou ser grande demais	That GIF did not open. It may be damaged or too large
+Não deu para tocar: {}	Could not play it: {}
+Demorou demais para abrir. Confira o link e a internet	It took too long to open. Check the link and your internet
+Esse GIF está estragado no meio	That GIF is damaged in the middle
+Esse link do YouTube não parece certo	That YouTube link does not look right
+Esse vídeo foi apagado ou é particular	That video was deleted or is private
+O dono desse vídeo não deixa tocar fora do YouTube	The owner of that video does not allow playing it outside YouTube
+Sem conexão com o YouTube	No connection to YouTube
+Não deu para tocar esse vídeo. O arquivo pode estar estragado	Could not play that video. The file may be damaged
+Não deu para abrir essa imagem	Could not open that image
+O YouTube não quis tocar esse vídeo	YouTube would not play that video
+A página do papel animado travou	The animated wallpaper page froze
+Não deu para abrir esse endereço	Could not open that address
+O navegador embutido do Windows não abriu	The browser built into Windows did not open
+O YouTube só mostra esse vídeo com login ou idade confirmada	YouTube only shows that video with a login or confirmed age
+Não achei vídeo nesse post. Ele pode ser só imagem ou pedir login	Found no video in that post. It may be only an image or need a login
+Moderno escuro	Modern dark
+Moderno claro	Modern light
+Instrumento	Instrument
+Preto puro	Pure black
+Clássico	Classic
+Nórdico	Nordic
+Café	Coffee
+Papel	Paper
+Céu	Sky
+Crepúsculo	Twilight
+Mar	Sea
+Folha	Leaf
+Limão	Lime
+Sol	Sun
+Abóbora	Pumpkin
+Rubi	Ruby
+Fúcsia	Fuchsia
+Rosa	Blush
+Violeta	Violet
+Lavanda	Lavender
+Areia	Taupe
+Chocolate	Chocolate
+Ardósia	Slate
+Gelo	Frost
+Idioma	Language
+Outro programa está segurando o lugar do Rovy. Reinicie a sessão e tente de novo.	Another program is holding Rovy's place. Sign out, sign in and try again.
+Automático	Automatic
+O Rovy não conseguiu abrir. {}	Rovy could not open. {}
+1 pente	1 stick
+{} pentes	{} sticks

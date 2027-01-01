@@ -247,7 +247,9 @@ impl Calc<'_> {
 }
 
 fn parse_number(t: &str) -> Option<f64> {
-    if t.contains(',') {
+    if crate::idioma::ingles() {
+        t.replace(',', "").parse().ok()
+    } else if t.contains(',') {
         t.replace('.', "").replace(',', ".").parse().ok()
     } else if t.matches('.').count() > 1 {
         t.replace('.', "").parse().ok()
@@ -273,7 +275,7 @@ pub fn calc(q: &str) -> Option<f64> {
 /// 1234567.5 -> "1.234.567,5"
 pub fn fmt_num(v: f64) -> String {
     if v != 0.0 && (v.abs() >= 1e15 || v.abs() < 1e-8) {
-        return format!("{v:e}").replace('.', ",");
+        return format!("{v:e}").replace('.', crate::idioma::ponto());
     }
     let s = format!("{:.8}", v.abs());
     let (int, frac) = s.split_once('.').unwrap_or((&s, ""));
@@ -281,12 +283,12 @@ pub fn fmt_num(v: f64) -> String {
     let mut out = String::new();
     for (i, c) in int.chars().enumerate() {
         if i > 0 && (int.len() - i) % 3 == 0 {
-            out.push('.');
+            out.push(if crate::idioma::ingles() { ',' } else { '.' });
         }
         out.push(c);
     }
     if !frac.is_empty() {
-        out.push(',');
+        out.push_str(crate::idioma::ponto());
         out.push_str(frac);
     }
     if v < 0.0 && out != "0" { format!("-{out}") } else { out }
@@ -356,18 +358,22 @@ pub fn command(q: &str, now: NaiveDateTime) -> Option<Command> {
     let (head, rest) = q.split_once(char::is_whitespace).unwrap_or((q, ""));
     let rest = rest.trim();
     Some(match fold(head).as_str() {
-        "timer" | "cronometro" | "temporizador" | "alarme" => Command::Timer { secs: duration(rest)?, focus: false },
-        "foco" | "focus" | "pomodoro" => {
+        "timer" | "cronometro" | "temporizador" | "alarme" | "alarma" | "countdown" => {
+            Command::Timer { secs: duration(rest)?, focus: false }
+        }
+        "foco" | "focus" | "enfoque" | "pomodoro" => {
             let secs = if rest.is_empty() { 25 * 60 } else { duration(rest)? };
             Command::Timer { secs, focus: true }
         }
-        "tarefa" | "todo" | "lembrar" if !rest.is_empty() => Command::Todo(rest.into()),
-        "evento" | "agenda" | "agendar" if !rest.is_empty() => Command::Event(event(rest, now)?),
+        "tarefa" | "todo" | "remind" | "reminder" | "lembrar" | "tarea" | "recordar" if !rest.is_empty() => {
+            Command::Todo(rest.into())
+        }
+        "evento" | "agenda" | "agendar" | "event" | "calendar" if !rest.is_empty() => Command::Event(event(rest, now)?),
         "bloquear" | "lock" => Command::Lock,
         "suspender" | "dormir" | "sleep" => Command::Sleep,
         "reiniciar" | "restart" | "reboot" => Command::Restart,
-        "desligar" | "shutdown" => Command::Shutdown,
-        "sair" | "logout" | "logoff" => Command::SignOut,
+        "desligar" | "shutdown" | "apagar" => Command::Shutdown,
+        "sair" | "salir" | "signout" | "logout" | "logoff" => Command::SignOut,
         _ => return None,
     })
 }
@@ -386,11 +392,11 @@ pub struct Event {
 fn weekday(w: &str) -> Option<Weekday> {
     let w = w.trim_end_matches("-feira");
     Some(match w {
-        "seg" | "segunda" | "mon" | "monday" => Weekday::Mon,
-        "ter" | "terca" | "tue" | "tuesday" => Weekday::Tue,
-        "qua" | "quarta" | "wed" | "wednesday" => Weekday::Wed,
-        "qui" | "quinta" | "thu" | "thursday" => Weekday::Thu,
-        "sex" | "sexta" | "fri" | "friday" => Weekday::Fri,
+        "seg" | "segunda" | "lun" | "lunes" | "mon" | "monday" => Weekday::Mon,
+        "ter" | "terca" | "martes" | "tue" | "tuesday" => Weekday::Tue,
+        "qua" | "quarta" | "mie" | "miercoles" | "wed" | "wednesday" => Weekday::Wed,
+        "qui" | "quinta" | "jue" | "jueves" | "thu" | "thursday" => Weekday::Thu,
+        "sex" | "sexta" | "vie" | "viernes" | "fri" | "friday" => Weekday::Fri,
         "sab" | "sabado" | "sat" | "saturday" => Weekday::Sat,
         "dom" | "domingo" | "sun" | "sunday" => Weekday::Sun,
         _ => return None,
@@ -425,7 +431,7 @@ pub fn remind(s: &str, now: NaiveDateTime) -> (String, Option<NaiveDateTime>) {
     let w: Vec<&str> = s.split_whitespace().collect();
     for i in 1..w.len() {
         let at = match fold(w[i]).as_str() {
-            "em" | "in" => i + 1,
+            "em" | "in" | "en" => i + 1,
             "daqui" if w.get(i + 1).is_some_and(|x| fold(x) == "a") => i + 2,
             "daqui" => i + 1,
             _ => continue,
@@ -466,8 +472,8 @@ pub fn event(s: &str, now: NaiveDateTime) -> Option<Event> {
         let w = fold(raw.trim_matches(','));
         if date.is_none() {
             let d = match w.as_str() {
-                "hoje" | "today" => Some(now.date()),
-                "amanha" | "tomorrow" => now.date().succ_opt(),
+                "hoje" | "today" | "hoy" => Some(now.date()),
+                "amanha" | "tomorrow" | "manana" => now.date().succ_opt(),
                 _ => weekday(&w)
                     .map(|wd| {
                         let ahead =
@@ -476,7 +482,9 @@ pub fn event(s: &str, now: NaiveDateTime) -> Option<Event> {
                     })
                     .or_else(|| {
                         let mut p = w.split('/');
-                        let (d, m) = (p.next()?.parse().ok()?, p.next()?.parse().ok()?);
+                        let (d, m): (u32, u32) = (p.next()?.parse().ok()?, p.next()?.parse().ok()?);
+                        // em inglês o mês vem antes, a não ser que só o contrário exista
+                        let (d, m) = if crate::idioma::ingles() && d <= 12 { (m, d) } else { (d, m) };
                         match p.next() {
                             Some(y) => NaiveDate::from_ymd_opt(y.parse().ok()?, m, d),
                             None => NaiveDate::from_ymd_opt(now.year(), m, d)
@@ -499,10 +507,9 @@ pub fn event(s: &str, now: NaiveDateTime) -> Option<Event> {
         title.push(raw);
     }
     // "reunião às 14h": o conector antes da hora não faz parte do nome
-    while title
-        .last()
-        .is_some_and(|w| matches!(fold(w).as_str(), "as" | "a" | "at" | "em" | "na" | "no" | "on" | "dia"))
-    {
+    while title.last().is_some_and(|w| {
+        matches!(fold(w).as_str(), "as" | "a" | "las" | "la" | "at" | "em" | "en" | "el" | "na" | "no" | "on" | "dia")
+    }) {
         title.pop();
     }
     if title.is_empty() || (date.is_none() && time.is_none()) {
@@ -517,7 +524,7 @@ pub fn event(s: &str, now: NaiveDateTime) -> Option<Event> {
     if !all_day && day.and_time(t) < now {
         if date.is_none() {
             day += Duration::days(1);
-        } else if day == now.date() && !fold(s).contains("hoje") && !fold(s).contains("today") {
+        } else if day == now.date() && !["hoje", "today", "hoy"].iter().any(|w| fold(s).contains(w)) {
             day += Duration::days(7); // "sex 7h" dito na sexta às 10h
         }
     }

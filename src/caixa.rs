@@ -88,7 +88,7 @@ impl Box_ {
         let b = std::mem::take(self);
         let whole = b.late > 0 && b.late * 2 >= b.ui;
         let ms = b.ui.max(b.late);
-        (ms > 0).then(|| (ms as f32 / 1000.0, whole, if whole { "" } else { NAMES[b.step.min(3)] }))
+        (ms > 0).then(|| (ms as f32 / 1000.0, whole, if whole { "" } else { crate::idioma::tr(NAMES[b.step.min(3)]) }))
     }
 }
 

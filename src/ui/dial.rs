@@ -3,6 +3,7 @@
 
 use super::*;
 use crate::gfx::Img;
+use crate::tf;
 use chrono::{Duration as Days, Timelike};
 use std::sync::Arc;
 
@@ -82,12 +83,12 @@ fn face(m: &Model, hint: Option<&str>, player: bool) -> Face {
             },
             Flash::Code(c) => Face {
                 icon: Some('\u{E72E}'),
-                b: "Clique para copiar".into(),
+                b: tr("Clique para copiar").into(),
                 num: c.clone(),
                 act: Some(Act::Code(c)),
                 ..Default::default()
             },
-            Flash::Copied => Face { icon: Some('\u{E73E}'), a: "Copiado".into(), ..Default::default() },
+            Flash::Copied => Face { icon: Some('\u{E73E}'), a: tr("Copiado").into(), ..Default::default() },
             Flash::Message(n) => Face {
                 icon: Some('\u{E8BD}'),
                 a: if n.title.is_empty() { n.app } else { n.title },
@@ -105,11 +106,11 @@ fn face(m: &Model, hint: Option<&str>, player: bool) -> Face {
             Flash::TimerDone { focus, what } => Face {
                 icon: Some('\u{E916}'),
                 a: if !what.is_empty() {
-                    format!("Fim do foco: {what}")
+                    tf!("Fim do foco: {}", what)
                 } else if focus {
-                    "Foco concluído, hora da pausa".into()
+                    tr("Foco concluído, hora da pausa").into()
                 } else {
-                    "O tempo acabou".into()
+                    tr("O tempo acabou").into()
                 },
                 num: time,
                 act: Some(Act::TimerStop),
@@ -119,14 +120,14 @@ fn face(m: &Model, hint: Option<&str>, player: bool) -> Face {
             Flash::Device(n, b) => Face {
                 icon: Some('\u{E7F6}'),
                 a: n,
-                b: if b.is_none() { "Conectado".into() } else { String::new() },
+                b: if b.is_none() { tr("Conectado").into() } else { String::new() },
                 num: b.map(|b| format!("{b}%")).unwrap_or_default(),
                 ruler: b.map(|b| (b as f32 / 100.0, 13)),
                 ..Default::default()
             },
             Flash::Stashed(n) => Face {
                 icon: Some('\u{E7B8}'),
-                a: if n == 1 { "Arquivo guardado aqui".into() } else { format!("{n} arquivos guardados aqui") },
+                a: if n == 1 { tr("Arquivo guardado aqui").into() } else { tf!("{} arquivos guardados aqui", n) },
                 ..Default::default()
             },
             Flash::Info(s) => Face { a: s, ..Default::default() },
@@ -141,7 +142,7 @@ fn face(m: &Model, hint: Option<&str>, player: bool) -> Face {
         return Face {
             icon: Some('\u{E787}'),
             a: e.title.clone(),
-            b: format!("em {min}\u{A0}min"),
+            b: tf!("em {}\u{A0}min", min),
             num: time,
             ..Default::default()
         };
@@ -153,7 +154,7 @@ fn face(m: &Model, hint: Option<&str>, player: bool) -> Face {
             b: if !t.what.is_empty() {
                 t.what.clone()
             } else if t.focus {
-                "Foco".into()
+                tr("Foco").into()
             } else {
                 String::new()
             },
@@ -229,7 +230,7 @@ pub fn draw(ui: &mut Ui, m: &Model, hint: Option<&str>, open: f32, w: f32, open_
     if e < 0.5 {
         let g = ui.g;
         let act = f.act.clone().unwrap_or(Act::Panel(Panel::Agenda));
-        ui.hit(r(x, 0.0, sw, PLATE_H), act, "Mostrador");
+        ui.hit(r(x, 0.0, sw, PLATE_H), act, tr("Mostrador"));
         let p = ui.p;
         // cada assunto novo (música, aviso, dica) sobe para o lugar
         let new = ui.ease(id((&f.a, &f.b, f.icon)), 0.0, 1.0, if f.verse { 18.0 } else { 13.0 });
@@ -275,13 +276,13 @@ pub fn draw(ui: &mut Ui, m: &Model, hint: Option<&str>, open: f32, w: f32, open_
             let x = (DIAL_W - want) / 2.0 + 16.0 + lead + gap(aw) + gap(bw);
             let (gl, name) = super::player::play_glyph(md);
             let mut all = vec![
-                ('\u{E892}', Act::Media(MediaCmd::Prev), "Anterior"),
+                ('\u{E892}', Act::Media(MediaCmd::Prev), tr("Anterior")),
                 (gl, Act::Media(MediaCmd::Toggle), name),
-                ('\u{E893}', Act::Media(MediaCmd::Next), "Próxima"),
+                ('\u{E893}', Act::Media(MediaCmd::Next), tr("Próxima")),
             ];
             if let Some((v, mute)) = m.music_vol {
                 let off = mute || v <= 0.0;
-                let name = if off { "Voltar o som da música" } else { "Silenciar só a música" };
+                let name = if off { tr("Voltar o som da música") } else { tr("Silenciar só a música") };
                 all.push((if off { '\u{E74F}' } else { '\u{E995}' }, Act::MusicMute, name));
             }
             g.fade(1.0 - e * 2.0, || {
@@ -315,7 +316,7 @@ fn opened(ui: &mut Ui, m: &Model) -> f32 {
     clock(ui, m, PAD + 46.0, 62.0, 46.0);
     let (x, w) = (PAD + 112.0, W - 112.0);
     g.text(&m.now.format("%H:%M").to_string(), r(x, 12.0, 160.0, 56.0), dial(48.0), p.text, Al::L);
-    ui.row(r(x - 8.0, 70.0, w + 16.0, 28.0), Act::Panel(Panel::Agenda), "Abrir a agenda");
+    ui.row(r(x - 8.0, 70.0, w + 16.0, 28.0), Act::Panel(Panel::Agenda), tr("Abrir a agenda"));
     g.text(&day_name(d), r(x, 73.0, w, 22.0), txt(15.0).bold(), p.text, Al::L);
     let sub = r(x + 130.0, 32.0, w - 130.0, 22.0);
     match &m.weather {
@@ -323,13 +324,13 @@ fn opened(ui: &mut Ui, m: &Model) -> f32 {
             let t = format!("{:.0}°", we.temp);
             let tw = g.width(&t, dial(18.0));
             let area = r(sub.right() - tw - 34.0, 28.0, tw + 42.0, 30.0);
-            ui.row(area, Act::Panel(Panel::Clima), format!("Ver o clima: {}", weather_text(we.code)));
+            ui.row(area, Act::Panel(Panel::Clima), tf!("Ver o clima: {}", weather_text(we.code)));
             ui.weather_icon(we.code, r(sub.right() - tw - 28.0, 33.0, 20.0, 20.0));
             g.text(&t, sub, dial(18.0), p.text, Al::R);
         }
         None => {
-            ui.row(r(sub.right() - 122.0, 28.0, 130.0, 30.0), Act::Panel(Panel::Clima), "Escolher a cidade");
-            g.text("Escolher cidade…", sub, B, p.muted, Al::R);
+            ui.row(r(sub.right() - 122.0, 28.0, 130.0, 30.0), Act::Panel(Panel::Clima), tr("Escolher a cidade"));
+            g.text(tr("Escolher cidade…"), sub, B, p.muted, Al::R);
         }
     }
     let mut y = 124.0;
@@ -339,9 +340,9 @@ fn opened(ui: &mut Ui, m: &Model) -> f32 {
     };
 
     rule(&mut y);
-    g.text(&format!("{} de {}", month(m.month), m.month.year()), r(PAD, y, W, 24.0), txt(15.0).bold(), p.text, Al::L);
-    ui.ibtn(r(PAD + W - 60.0, y - 3.0, 30.0, 30.0), '\u{E76B}', 12.0, Act::Month(-1), "Mês anterior");
-    ui.ibtn(r(PAD + W - 28.0, y - 3.0, 30.0, 30.0), '\u{E76C}', 12.0, Act::Month(1), "Próximo mês");
+    g.text(&tf!("{} de {}", month(m.month), m.month.year()), r(PAD, y, W, 24.0), txt(15.0).bold(), p.text, Al::L);
+    ui.ibtn(r(PAD + W - 60.0, y - 3.0, 30.0, 30.0), '\u{E76B}', 12.0, Act::Month(-1), tr("Mês anterior"));
+    ui.ibtn(r(PAD + W - 28.0, y - 3.0, 30.0, 30.0), '\u{E76C}', 12.0, Act::Month(1), tr("Próximo mês"));
     y = super::panels::grid(ui, m, PAD, y + 32.0, W, 30.0) + 10.0;
 
     // com o player na barra, repeti-lo aqui só ocupava o lugar do calendário
@@ -360,18 +361,18 @@ fn opened(ui: &mut Ui, m: &Model) -> f32 {
         g.text(&md.title, r(x, y, w - 116.0, 20.0), txt(15.0).bold(), p.text, Al::L);
         g.text(&md.artist, r(x, y + 20.0, w - 116.0, 18.0), B, p.muted, Al::L);
         let bx = PAD + W - 108.0;
-        ui.ibtn(r(bx, y, 34.0, 34.0), '\u{E892}', 14.0, Act::Media(MediaCmd::Prev), "Anterior");
+        ui.ibtn(r(bx, y, 34.0, 34.0), '\u{E892}', 14.0, Act::Media(MediaCmd::Prev), tr("Anterior"));
         let play = r(bx + 37.0, y, 34.0, 34.0);
-        let (gl, name) = if md.playing { ('\u{E769}', "Pausar") } else { ('\u{E768}', "Tocar") };
+        let (gl, name) = if md.playing { ('\u{E769}', tr("Pausar")) } else { ('\u{E768}', tr("Tocar")) };
         let hot = ui.hit(play, Act::Media(MediaCmd::Toggle), name);
         ui.knob(play, 17.0 / ui.skin.look.round().max(0.1), p.accent.mix(p.text, 0.35 * ui.heat(play, hot)));
         g.icon(gl, play, 14.0, p.on_accent);
-        ui.ibtn(r(bx + 74.0, y, 34.0, 34.0), '\u{E893}', 14.0, Act::Media(MediaCmd::Next), "Próxima");
+        ui.ibtn(r(bx + 74.0, y, 34.0, 34.0), '\u{E893}', 14.0, Act::Media(MediaCmd::Next), tr("Próxima"));
         if md.dur > 0.0 {
             let now = md.now();
             g.text(&count(now as u64), r(x, y + 46.0, 40.0, 18.0), dial(12.0), p.muted, Al::L);
             g.text(&count(md.dur as u64), r(PAD + W - 44.0, y + 46.0, 44.0, 18.0), dial(12.0), p.muted, Al::R);
-            ui.slider(r(x + 44.0, y + 50.0, w - 92.0, 10.0), now / md.dur, 49, Act::Seek, "Posição da música");
+            ui.slider(r(x + 44.0, y + 50.0, w - 92.0, 10.0), now / md.dur, 49, Act::Seek, tr("Posição da música"));
         }
         y += 76.0;
         if !m.lyrics.is_empty() {
@@ -397,20 +398,20 @@ fn opened(ui: &mut Ui, m: &Model) -> f32 {
     if other || !next.is_empty() || !todos.is_empty() {
         rule(&mut y);
         if other {
-            let t = if next.is_empty() { "nada marcado" } else { "" };
+            let t = if next.is_empty() { tr("nada marcado") } else { "" };
             g.text(&day_name(m.day), r(PAD, y, W, 20.0), txt(14.0).bold(), p.text, Al::L);
             g.text(t, r(PAD, y, W, 20.0), B, p.muted, Al::R);
             y += 28.0;
         }
         for (e, _) in next {
-            let t = if e.all_day { "dia todo".into() } else { e.start.format("%H:%M").to_string() };
-            ui.row(r(PAD - 8.0, y - 3.0, W + 16.0, 26.0), Act::Panel(Panel::Agenda), "Abrir a agenda");
+            let t = if e.all_day { tr("dia todo").into() } else { e.start.format("%H:%M").to_string() };
+            ui.row(r(PAD - 8.0, y - 3.0, W + 16.0, 26.0), Act::Panel(Panel::Agenda), tr("Abrir a agenda"));
             g.text(&t, r(PAD, y, 58.0, 20.0), dial(14.0), p.accent, Al::L);
             g.text(&e.title, r(PAD + 64.0, y, W - 64.0, 20.0), txt(14.0), p.text, Al::L);
             y += 28.0;
         }
         for (i, t) in todos {
-            ui.row(r(PAD - 8.0, y - 3.0, W + 16.0, 26.0), Act::Todo(i), format!("Concluir: {}", t.text));
+            ui.row(r(PAD - 8.0, y - 3.0, W + 16.0, 26.0), Act::Todo(i), tf!("Concluir: {}", t.text));
             g.icon('\u{E739}', r(PAD, y, 20.0, 20.0), 15.0, p.muted);
             let when = t.at.map(|a| when(a, m.now.naive_local())).unwrap_or_default();
             let c = if t.late(m.now.naive_local()) { p.alert } else { p.muted };
@@ -425,10 +426,10 @@ fn opened(ui: &mut Ui, m: &Model) -> f32 {
         rule(&mut y);
         for (i, s) in m.st.stash.iter().enumerate().rev().take(4) {
             let name = s.rsplit('\\').next().unwrap_or(s);
-            ui.row(r(PAD - 8.0, y - 3.0, W - 18.0, 26.0), Act::Stash(i), format!("Abrir ou arrastar {name}"));
+            ui.row(r(PAD - 8.0, y - 3.0, W - 18.0, 26.0), Act::Stash(i), tf!("Abrir ou arrastar {}", name));
             g.icon('\u{E8A5}', r(PAD, y, 20.0, 20.0), 15.0, p.muted);
             g.text(name, r(PAD + 28.0, y, W - 60.0, 20.0), txt(14.0), p.text, Al::L);
-            ui.ibtn(r(PAD + W - 20.0, y - 3.0, 26.0, 26.0), '\u{E711}', 11.0, Act::StashDel(i), "Tirar daqui");
+            ui.ibtn(r(PAD + W - 20.0, y - 3.0, 26.0, 26.0), '\u{E711}', 11.0, Act::StashDel(i), tr("Tirar daqui"));
             y += 28.0;
         }
         y += 8.0;
@@ -457,7 +458,7 @@ pub fn timer(ui: &mut Ui, m: &Model, x: f32, y: f32, w: f32) -> f32 {
         let n = ui.hits.len();
         let bw = (w - 24.0) / 4.0;
         for (i, (l, s, f)) in
-            [("5 min", 300, false), ("10 min", 600, false), ("30 min", 1800, false), ("Focar 25", 1500, true)]
+            [("5 min", 300, false), ("10 min", 600, false), ("30 min", 1800, false), (tr("Focar 25"), 1500, true)]
                 .into_iter()
                 .enumerate()
         {
@@ -483,10 +484,13 @@ pub fn timer(ui: &mut Ui, m: &Model, x: f32, y: f32, w: f32) -> f32 {
                 let rx = x + sw + 16.0;
                 let f = 1.0 - left.as_secs_f32() / t.total.as_secs_f32().max(1.0);
                 ui.ruler(r(rx, y + 10.0, w - sw - 16.0 - 80.0, 14.0), f, 33, p.accent);
-                let (gl, n) =
-                    if t.since.is_some() { ('\u{E769}', "Pausar o timer") } else { ('\u{E768}', "Continuar o timer") };
+                let (gl, n) = if t.since.is_some() {
+                    ('\u{E769}', tr("Pausar o timer"))
+                } else {
+                    ('\u{E768}', tr("Continuar o timer"))
+                };
                 ui.ibtn(r(x + w - 68.0, y, 32.0, 32.0), gl, 14.0, Act::TimerPause, n);
-                ui.ibtn(r(x + w - 34.0, y, 32.0, 32.0), '\u{E711}', 13.0, Act::TimerStop, "Encerrar o timer");
+                ui.ibtn(r(x + w - 34.0, y, 32.0, 32.0), '\u{E711}', 13.0, Act::TimerStop, tr("Encerrar o timer"));
             })
         });
     }

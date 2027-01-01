@@ -50,7 +50,7 @@ pub fn draw(ui: &mut Ui, m: &Model, w: f32) -> f32 {
             '\u{E711}',
             11.0,
             Act::Close(win.hwnd),
-            "Fechar esta janela",
+            tr("Fechar esta janela"),
         );
         ui.thumb(m, win, r(b.x + 10.0, b.y + 36.0, CW - 20.0, CH - 46.0));
     }

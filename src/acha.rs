@@ -1,6 +1,7 @@
 //! Catálogo do que há nos discos: projetos, pastas e arquivos. Só nomes e lugares, só na memória:
 //! nada é lido por dentro, gravado ou enviado.
 
+use crate::idioma::tr;
 use crate::parse::{fold, score};
 use std::collections::{HashSet, VecDeque};
 use std::os::windows::fs::MetadataExt;
@@ -38,12 +39,12 @@ impl So {
 
     pub fn name(self) -> &'static str {
         match self {
-            So::Tudo => "Tudo",
-            So::Apps => "Apps",
-            So::Projetos => "Projetos",
-            So::Pastas => "Pastas",
-            So::Arquivos => "Arquivos",
-            So::Midia => "Fotos e vídeos",
+            So::Tudo => tr("Tudo"),
+            So::Apps => tr("Apps"),
+            So::Projetos => tr("Projetos"),
+            So::Pastas => tr("Pastas"),
+            So::Arquivos => tr("Arquivos"),
+            So::Midia => tr("Fotos e vídeos"),
         }
     }
 

@@ -3,7 +3,9 @@
 //! Os contadores são os do próprio Windows, os mesmos do Gerenciador de Tarefas, e valem para
 //! qualquer marca de placa. Só trabalham com o painel aberto.
 
+use crate::idioma::tr;
 use crate::model::{Hard, Live, Video};
+use crate::tf;
 use std::collections::HashMap;
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, AtomicU8};
@@ -85,7 +87,7 @@ fn sticks(t: &[u8]) -> Option<String> {
         }
         at += 2;
     }
-    let pens = if n == 1 { "1 pente".to_string() } else { format!("{n} pentes") };
+    let pens = if n == 1 { tr("1 pente").to_string() } else { tf!("{} pentes", n) };
     (n > 0).then(|| match (kind, speed) {
         ("", _) => pens,
         (k, 0) => format!("{k}, {pens}"),

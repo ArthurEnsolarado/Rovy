@@ -1,6 +1,7 @@
 //! Temas, e a paleta tirada do papel de parede. As cores são montadas em OKLCH para o
 //! contraste não depender da foto.
 
+use crate::idioma::tr;
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -141,20 +142,20 @@ impl Look {
         match self {
             Look::Aero => "Aero Glass",
             Look::Frutiger => "Frutiger Aero",
-            Look::Escuro => "Moderno escuro",
-            Look::Claro => "Moderno claro",
+            Look::Escuro => tr("Moderno escuro"),
+            Look::Claro => tr("Moderno claro"),
             Look::Luna => "Luna",
             Look::Terminal => "Terminal",
-            Look::Instrumento => "Instrumento",
+            Look::Instrumento => tr("Instrumento"),
             Look::Liquido => "Liquid Glass",
             Look::Sombra => "Dark Glass",
-            Look::Preto => "Preto puro",
-            Look::Classico => "Clássico",
+            Look::Preto => tr("Preto puro"),
+            Look::Classico => tr("Clássico"),
             Look::Neon => "Neon",
-            Look::Nordico => "Nórdico",
+            Look::Nordico => tr("Nórdico"),
             Look::Sakura => "Sakura",
-            Look::Cafe => "Café",
-            Look::Papel => "Papel",
+            Look::Cafe => tr("Café"),
+            Look::Papel => tr("Papel"),
         }
     }
 

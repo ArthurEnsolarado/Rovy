@@ -1,6 +1,7 @@
 //! A barra: apps à esquerda, instrumentos à direita. O meio é do mostrador (`dial.rs`).
 
 use super::*;
+use crate::tf;
 
 /// Plaqueta pendurada na borda: reta em cima (o clique pega até o pixel 0), curva embaixo.
 pub fn plate(ui: &Ui, x: f32, w: f32) {
@@ -29,7 +30,7 @@ fn left(ui: &mut Ui, m: &Model, end: f32) {
     let (fit, w) = apps(m, end);
     plate(ui, 8.0, ui.glide(id("apps"), w));
     let b = r(8.0, 0.0, 44.0, PLATE_H);
-    let hot = ui.hit(b, Act::Launcher, "Buscar e abrir");
+    let hot = ui.hit(b, Act::Launcher, tr("Buscar e abrir"));
     // a marca é o Rovy: olha para o mouse e amassa quando clicado
     let heat = ui.heat(b, hot);
     let soft =
@@ -76,7 +77,7 @@ pub fn widget_name(id: &str) -> String {
     if let Some(c) = id.strip_prefix("custom:") {
         return c.into();
     }
-    WIDGETS.iter().find(|w| w.0 == id).map(|w| w.1.to_string()).unwrap_or_else(|| id.into())
+    WIDGETS.iter().find(|w| w.0 == id).map(|w| tr(w.1).to_string()).unwrap_or_else(|| id.into())
 }
 
 pub fn gauge(m: &Model, id: &str) -> Option<Gauge> {
@@ -109,14 +110,14 @@ pub fn gauge(m: &Model, id: &str) -> Option<Gauge> {
             g.slot = "88,8\u{A0}MB/s".into();
         }
         "disco" => {
-            (g.icon, g.text) = (Some('\u{EDA2}'), format!("{} livres", bytes(s.disk_free)));
+            (g.icon, g.text) = (Some('\u{EDA2}'), tf!("{} livres", bytes(s.disk_free)));
             g.alert = s.disk_total > 0 && ratio(s.disk_free, s.disk_total) < 0.05;
         }
         "clima" => {
             g.panel = Panel::Clima;
-            g.text = m.weather.as_ref().map(|w| format!("{:.0}°", w.temp)).unwrap_or("Clima".into());
+            g.text = m.weather.as_ref().map(|w| format!("{:.0}°", w.temp)).unwrap_or(tr("Clima").into());
             if let Some(w) = &m.weather {
-                g.name = format!("{}, {:.0}° em {}", weather_text(w.code), w.temp, w.city);
+                g.name = tf!("{}, {:.0}° em {}", weather_text(w.code), w.temp, w.city);
             }
         }
         "agenda" => {
@@ -124,14 +125,14 @@ pub fn gauge(m: &Model, id: &str) -> Option<Gauge> {
             g.icon = Some('\u{E787}');
             g.text = match m.next_event(chrono::Duration::hours(24)) {
                 Some(e) => format!("{} {}", e.start.format("%H:%M"), first(&e.title, 14)),
-                None => "Livre".into(),
+                None => tr("Livre").into(),
             };
         }
         "tarefas" => {
             g.panel = Panel::Tarefas;
             let n = m.st.todos.iter().filter(|t| !t.done).count();
             (g.icon, g.text) = (Some('\u{E73A}'), n.to_string());
-            g.name = format!("Tarefas: {n} em aberto");
+            g.name = tf!("Tarefas: {} em aberto", n);
             let now = m.now.naive_local();
             g.alert = m.st.todos.iter().any(|t| t.late(now));
             let next = m.st.todos.iter().filter(|t| !t.done).filter_map(|t| Some((t.at?, &t.text))).min();
@@ -143,7 +144,7 @@ pub fn gauge(m: &Model, id: &str) -> Option<Gauge> {
         "foco" => {
             g.panel = Panel::Foco;
             g.icon = Some('\u{E916}');
-            g.text = m.timer.as_ref().map(|t| count(t.left().as_secs())).unwrap_or("Timer".into());
+            g.text = m.timer.as_ref().map(|t| count(t.left().as_secs())).unwrap_or(tr("Timer").into());
         }
         "tela" => {
             g.panel = Panel::Tela;
@@ -160,7 +161,7 @@ pub fn gauge(m: &Model, id: &str) -> Option<Gauge> {
         "moedas" => {
             g.panel = Panel::Moedas;
             let c = m.coins.first();
-            g.text = c.map(|c| money(c.1)).unwrap_or("Moedas".into());
+            g.text = c.map(|c| money(c.1)).unwrap_or(tr("Moedas").into());
             g.icon = Some(match c {
                 Some(c) if c.2 >= 0.0 => '\u{E74A}',
                 Some(_) => '\u{E74B}',
@@ -171,7 +172,7 @@ pub fn gauge(m: &Model, id: &str) -> Option<Gauge> {
             g.panel = Panel::Github;
             g.icon = Some('\u{E943}');
             let n = m.github.as_ref().and_then(|v| v.last());
-            g.text = n.map(|n| format!("{n} hoje")).unwrap_or("GitHub".into());
+            g.text = n.map(|n| tf!("{} hoje", n)).unwrap_or("GitHub".into());
         }
         _ => {
             let n = id.strip_prefix("custom:")?;
@@ -261,7 +262,7 @@ fn right(ui: &mut Ui, m: &Model, w: f32, start: f32) {
     let mut x = w - 8.0 - sw;
     plate(ui, x, sw);
     let rc = r(x, 0.0, sw - CORNER, PLATE_H);
-    let hot = ui.hit(rc, Act::Panel(Panel::Rapido), "Controles rápidos");
+    let hot = ui.hit(rc, Act::Panel(Panel::Rapido), tr("Controles rápidos"));
     let c = ui.p.muted.mix(ui.p.text, ui.heat(rc, hot));
     let net = match (&m.links.net, m.links.wifi) {
         (None, _) => '\u{F384}',
@@ -278,7 +279,7 @@ fn right(ui: &mut Ui, m: &Model, w: f32, start: f32) {
 
     // Vai até a quina: basta jogar o mouse no canto da tela.
     let rc = r(w - 8.0 - CORNER, 0.0, CORNER + 8.0, PLATE_H);
-    let hot = ui.hit(rc, Act::Desktop, "Minimizar este monitor. Botão direito: todos");
+    let hot = ui.hit(rc, Act::Desktop, tr("Minimizar este monitor. Botão direito: todos"));
     let h = ui.heat(rc, hot);
     ui.g.rect(r(rc.x, 9.0, 1.0, PLATE_H - 18.0), 0.0, ui.p.line);
     let c = ui.p.muted.mix(ui.p.accent, h);
@@ -292,7 +293,7 @@ fn right(ui: &mut Ui, m: &Model, w: f32, start: f32) {
         x -= 6.0 + 40.0;
         plate(ui, x, 40.0);
         let rc = r(x, 0.0, 40.0, PLATE_H);
-        let hot = ui.hit(rc, Act::Panel(Panel::Mais), "Mais instrumentos");
+        let hot = ui.hit(rc, Act::Panel(Panel::Mais), tr("Mais instrumentos"));
         let c = ui.p.muted.mix(ui.p.text, ui.heat(rc, hot));
         ui.g.text(&format!("+{}", all.len() - fit), rc, NUM, c, Al::C);
     }
@@ -343,7 +344,7 @@ fn tray(ui: &mut Ui, m: &Model, x: f32, start: f32) -> f32 {
     let x = x - 6.0 - w;
     plate(ui, x, w);
     let b = r(x, 0.0, 30.0, PLATE_H);
-    let hot = ui.hit(b, Act::Panel(Panel::Bandeja), "Bandeja");
+    let hot = ui.hit(b, Act::Panel(Panel::Bandeja), tr("Bandeja"));
     ui.g.icon('\u{E70D}', b, 11.0, ui.p.muted.mix(ui.p.text, ui.heat(b, hot)));
     for (i, t) in m.tray.iter().take(n).enumerate() {
         let b = r(x + 30.0 + i as f32 * 26.0, 0.0, 26.0, PLATE_H);

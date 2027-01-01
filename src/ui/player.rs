@@ -1,6 +1,7 @@
 //! O player: a plaqueta no vão entre os apps e o mostrador, e o que desce dela com a letra.
 
 use super::*;
+use crate::tf;
 
 pub const WIDE: f32 = 468.0;
 const PAD: f32 = 22.0;
@@ -40,7 +41,7 @@ pub fn draw(ui: &mut Ui, m: &Model, screen: f32) {
     g.fade(on, || {
         g.shift(0.0, (on - 1.0) * PLATE_H, || {
             bar::plate(ui, b.x, b.w);
-            let hot = ui.hit(b, Act::Music, "Música");
+            let hot = ui.hit(b, Act::Music, tr("Música"));
             let heat = ui.heat(r(-7.0, 0.0, 1.0, 1.0), hot);
             if heat > 0.0 {
                 g.fade(heat, || g.rect(r(b.x + 3.0, 3.0, b.w - 6.0, 28.0), 7.0, p.up));
@@ -64,9 +65,9 @@ pub fn draw(ui: &mut Ui, m: &Model, screen: f32) {
             }
             let (gl, name) = play_glyph(md);
             let all = [
-                ('\u{E892}', MediaCmd::Prev, "Anterior"),
+                ('\u{E892}', MediaCmd::Prev, tr("Anterior")),
                 (gl, MediaCmd::Toggle, name),
-                ('\u{E893}', MediaCmd::Next, "Próxima"),
+                ('\u{E893}', MediaCmd::Next, tr("Próxima")),
             ];
             for (i, (gl, cmd, name)) in all.into_iter().enumerate().filter(|(i, _)| skip || *i == 1) {
                 let x = if skip { i as f32 * 33.0 - 106.0 } else { -40.0 };
@@ -78,7 +79,7 @@ pub fn draw(ui: &mut Ui, m: &Model, screen: f32) {
 }
 
 pub fn play_glyph(md: &Media) -> (char, &'static str) {
-    if md.playing { ('\u{E769}', "Pausar") } else { ('\u{E768}', "Tocar") }
+    if md.playing { ('\u{E769}', tr("Pausar")) } else { ('\u{E768}', tr("Tocar")) }
 }
 
 fn cover(ui: &Ui, md: &Media, c: R, rad: f32) {
@@ -108,7 +109,7 @@ pub fn drop(ui: &mut Ui, m: &Model, w: f32) -> f32 {
     g.text(&md.title, r(x, PAD + 2.0, tw, 28.0), txt(20.0).bold(), p.text, Al::L);
     g.text(&md.artist, r(x, PAD + 32.0, tw, 22.0), txt(15.0), p.muted, Al::L);
     let y = PAD + 74.0;
-    ui.ibtn(r(x - 10.0, y + 3.0, 44.0, 44.0), '\u{E892}', 18.0, Act::Media(MediaCmd::Prev), "Anterior");
+    ui.ibtn(r(x - 10.0, y + 3.0, 44.0, 44.0), '\u{E892}', 18.0, Act::Media(MediaCmd::Prev), tr("Anterior"));
     let play = r(x + 46.0, y, 50.0, 50.0);
     let (gl, name) = play_glyph(md);
     let hot = ui.hit(play, Act::Media(MediaCmd::Toggle), name);
@@ -116,24 +117,24 @@ pub fn drop(ui: &mut Ui, m: &Model, w: f32) -> f32 {
     let face = ui.squash(play, hot);
     ui.knob(face, face.w / 2.0 / ui.skin.look.round().max(0.1), c);
     g.icon(gl, face, 19.0, p.on_accent);
-    ui.ibtn(r(x + 108.0, y + 3.0, 44.0, 44.0), '\u{E893}', 18.0, Act::Media(MediaCmd::Next), "Próxima");
+    ui.ibtn(r(x + 108.0, y + 3.0, 44.0, 44.0), '\u{E893}', 18.0, Act::Media(MediaCmd::Next), tr("Próxima"));
     // o volume só da música, no resto da linha dos botões
     let (icon, bar) = (r(x + 156.0, y + 9.0, 32.0, 32.0), x + 198.0);
     if let Some((v, mute)) = m.music_vol.filter(|_| w - PAD - bar >= 50.0) {
         let v = if mute { 0.0 } else { v };
         let (gl, name) = match v {
-            v if v <= 0.0 => ('\u{E74F}', if mute { "Voltar o som da música" } else { "Música sem som" }),
-            v if v < 0.34 => ('\u{E993}', "Silenciar só a música"),
-            v if v < 0.67 => ('\u{E994}', "Silenciar só a música"),
-            _ => ('\u{E995}', "Silenciar só a música"),
+            v if v <= 0.0 => ('\u{E74F}', if mute { tr("Voltar o som da música") } else { tr("Música sem som") }),
+            v if v < 0.34 => ('\u{E993}', tr("Silenciar só a música")),
+            v if v < 0.67 => ('\u{E994}', tr("Silenciar só a música")),
+            _ => ('\u{E995}', tr("Silenciar só a música")),
         };
         ui.ibtn(icon, gl, 16.0, Act::MusicMute, name);
-        ui.slider(r(bar, y + 20.0, w - PAD - bar, 10.0), v, 21, Act::MusicVol, "Volume da música");
+        ui.slider(r(bar, y + 20.0, w - PAD - bar, 10.0), v, 21, Act::MusicVol, tr("Volume da música"));
     }
     if md.dur > 0.0 {
         // o tempo fica embaixo, e a régua usa a largura toda
         let (now, y) = (md.now(), PAD + ART + 18.0);
-        ui.slider(r(PAD, y, w - PAD * 2.0, 10.0), now / md.dur, 61, Act::Seek, "Posição da música");
+        ui.slider(r(PAD, y, w - PAD * 2.0, 10.0), now / md.dur, 61, Act::Seek, tr("Posição da música"));
         g.text(&count(now as u64), r(PAD, y + 16.0, 60.0, 18.0), dial(13.0), p.muted, Al::L);
         g.text(&count(md.dur as u64), r(w - PAD - 60.0, y + 16.0, 60.0, 18.0), dial(13.0), p.muted, Al::R);
     }
@@ -141,10 +142,11 @@ pub fn drop(ui: &mut Ui, m: &Model, w: f32) -> f32 {
     if !m.lyrics.is_empty() {
         lyrics(ui, m, r(PAD, y + 6.0, w - PAD * 2.0, VIEW));
     } else if !m.cfg.letras_de_musica {
-        ui.button(r(PAD, y + 4.0, w - PAD * 2.0, 40.0), "Mostrar a letra", Act::Toggle(Set::Lyrics), false);
-        g.para("Envia título e artista ao LRCLIB.", PAD, y + 56.0, w - PAD * 2.0, txt(13.0), p.muted);
+        ui.button(r(PAD, y + 4.0, w - PAD * 2.0, 40.0), tr("Mostrar a letra"), Act::Toggle(Set::Lyrics), false);
+        g.para(tr("Envia título e artista ao LRCLIB."), PAD, y + 56.0, w - PAD * 2.0, txt(13.0), p.muted);
     } else {
-        let t = if m.lyrics_busy { "Procurando a letra…" } else { "Sem letra sincronizada para esta música." };
+        let t =
+            if m.lyrics_busy { tr("Procurando a letra…") } else { tr("Sem letra sincronizada para esta música.") };
         g.text(t, r(PAD, y + 4.0, w - PAD * 2.0, 24.0), txt(14.0), p.muted, Al::L);
     }
     h
@@ -183,7 +185,7 @@ fn lyrics(ui: &mut Ui, m: &Model, v: R) {
             }
             let near = if now.is_some() { (1.0 - (i as f32 - at).abs()).clamp(0.0, 1.0) } else { 0.0 };
             let rc = r(v.x - 8.0, y, v.w + 16.0, h);
-            let hot = ui.hit(rc, Act::SeekTo((m.lyrics[i].0.max(0.0) * 1000.0) as u32, i), format!("Ir para: {t}"));
+            let hot = ui.hit(rc, Act::SeekTo((m.lyrics[i].0.max(0.0) * 1000.0) as u32, i), tf!("Ir para: {}", t));
             let lit = ui.ease(id(("verso", i)), 0.0, f32::from(u8::from(hot)), 16.0);
             let c = p.muted.mix(p.text, near.max(lit * 0.7));
             g.fade(edge * (0.55 + 0.45 * near.max(lit)), || _ = g.para(t, v.x, y + GAP / 2.0, v.w, LINE, c));

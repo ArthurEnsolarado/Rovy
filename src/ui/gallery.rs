@@ -3,6 +3,7 @@
 use super::panels::field_at;
 use super::*;
 use crate::papel::{Cat, Onde};
+use crate::tf;
 use crate::vivo::{self, Encaixe, Pausa, QUADROS, QUALIDADES, VELOCIDADES};
 
 pub const GALLERY_W: f32 = 960.0;
@@ -70,8 +71,8 @@ fn screens(ui: &mut Ui, m: &Model, y: f32) {
         g.stroke(rc, 6.0, p.line, 1.0);
         let on = w.at == Onde::Um(q) || w.at != Onde::Um(q) && !matches!(w.at, Onde::Um(_));
         let heat = if many {
-            let what = if own.is_some() { "um animado" } else { "um papel parado" };
-            let hot = ui.hit(rc, Act::WallAt(Onde::Um(q)), format!("Trocar só na tela {}, que está com {what}", i + 1));
+            let what = if own.is_some() { tr("um animado") } else { tr("um papel parado") };
+            let hot = ui.hit(rc, Act::WallAt(Onde::Um(q)), tf!("Trocar só na tela {}, que está com {}", i + 1, what));
             ui.heat(rc, hot)
         } else {
             0.0
@@ -95,49 +96,49 @@ fn screens(ui: &mut Ui, m: &Model, y: f32) {
     x += 8.0;
     if many {
         let say = match w.at {
-            Onde::Todos => "O próximo papel entra em todas as telas".into(),
-            Onde::Estender => "Uma imagem só, atravessando as telas".into(),
+            Onde::Todos => tr("O próximo papel entra em todas as telas").into(),
+            Onde::Estender => tr("Uma imagem só, atravessando as telas").into(),
             Onde::Um(q) => {
                 let n = w.screens.iter().position(|s| *s == q).map_or(1, |i| i + 1);
-                format!("O próximo papel entra só na tela {n}")
+                tf!("O próximo papel entra só na tela {}", n)
             }
         };
         g.text(&say, r(x, y, 340.0, 22.0), txt(13.0), p.muted, Al::L);
         let all = vec![
             (
-                "Todas as telas".into(),
+                tr("Todas as telas").into(),
                 w.at == Onde::Todos,
                 Act::WallAt(Onde::Todos),
-                "O papel inteiro em cada tela".into(),
+                tr("O papel inteiro em cada tela").into(),
             ),
             (
-                "Estender".into(),
+                tr("Estender").into(),
                 w.at == Onde::Estender,
                 Act::WallAt(Onde::Estender),
-                "Uma imagem só atravessando todas".into(),
+                tr("Uma imagem só atravessando todas").into(),
             ),
         ];
         tabs(ui, x, y + 28.0, "onde", all);
     } else {
-        g.text("Na sua tela agora", r(x, y + 20.0, 300.0, 22.0), txt(13.0), p.muted, Al::L);
+        g.text(tr("Na sua tela agora"), r(x, y + 20.0, 300.0, 22.0), txt(13.0), p.muted, Al::L);
     }
 }
 
 /// Devolve onde as fotos começam.
 fn head(ui: &mut Ui, m: &Model) -> f32 {
     let (g, p, w) = (ui.g, ui.p, &m.walls);
-    g.text("Papéis de parede", r(X, 15.0, 190.0, 34.0), txt(20.0).bold(), p.text, Al::L);
+    g.text(tr("Papéis de parede"), r(X, 15.0, 190.0, 34.0), txt(20.0).bold(), p.text, Al::L);
     let tab = if w.q.is_empty() { w.cat } else { w.last };
-    let have = if w.mine.is_empty() { "Baixados".to_string() } else { format!("Baixados  {}", w.mine.len()) };
+    let have = if w.mine.is_empty() { tr("Baixados").to_string() } else { tf!("Baixados  {}", w.mine.len()) };
     let find = !matches!(tab, Cat::Vivos | Cat::Baixados);
     let all = vec![
-        ("Descobrir".into(), find, Act::Cat(w.last), "Papéis novos, da internet".into()),
-        (have, tab == Cat::Baixados, Act::Cat(Cat::Baixados), "Os que já estão no PC".into()),
-        ("Animados".into(), tab == Cat::Vivos, Act::Cat(Cat::Vivos), "Vídeo, GIF, YouTube e X".into()),
+        (tr("Descobrir").into(), find, Act::Cat(w.last), tr("Papéis novos, da internet").into()),
+        (have, tab == Cat::Baixados, Act::Cat(Cat::Baixados), tr("Os que já estão no PC").into()),
+        (tr("Animados").into(), tab == Cat::Vivos, Act::Cat(Cat::Vivos), tr("Vídeo, GIF, YouTube e X").into()),
     ];
     let tw = tabs(ui, X + 196.0, 15.0, "abas", all);
     let fx = X + 196.0 + tw + 14.0;
-    field_at(ui, m, r(fx, 14.0, X + W - fx, 36.0), Input::Wall, &w.q, "Procurar na internet: totoro, lago…");
+    field_at(ui, m, r(fx, 14.0, X + W - fx, 36.0), Input::Wall, &w.q, tr("Procurar na internet: totoro, lago…"));
     let mut y = 64.0;
     screens(ui, m, y);
 
@@ -150,14 +151,14 @@ fn head(ui: &mut Ui, m: &Model) -> f32 {
     let mut rx = X + W;
     if tab != Cat::Vivos {
         if !w.items.is_empty() {
-            act(ui, &mut rx, "Sortear um", Act::WallRandom);
+            act(ui, &mut rx, tr("Sortear um"), Act::WallRandom);
         }
         if tab == Cat::Baixados {
-            act(ui, &mut rx, "Abrir pasta", Act::WallFolder);
+            act(ui, &mut rx, tr("Abrir pasta"), Act::WallFolder);
         }
     }
     if !m.cfg.papel_original.is_empty() {
-        act(ui, &mut rx, "Voltar ao meu", Act::WallBack);
+        act(ui, &mut rx, tr("Voltar ao meu"), Act::WallBack);
     }
     y += 76.0;
 
@@ -167,15 +168,15 @@ fn head(ui: &mut Ui, m: &Model) -> f32 {
         for c in Cat::ALL.into_iter().filter(|c| !matches!(c, Cat::Vivos | Cat::Baixados)) {
             let on = w.q.is_empty() && w.cat == c;
             let sty = txt(13.0).bold();
-            let cw = g.width(c.name(), sty) + 24.0;
+            let cw = g.width(tr(c.name()), sty) + 24.0;
             let rc = r(x, y, cw, 32.0);
-            let hot = ui.hit(rc, Act::Cat(c), c.name());
+            let hot = ui.hit(rc, Act::Cat(c), tr(c.name()));
             let k = ui.ease(id(("cat", c.name())), 0.0, f32::from(u8::from(on)), 16.0);
             let heat = ui.heat(rc, hot);
             if k.max(heat) > 0.0 {
                 g.fade(k.max(heat), || g.rect(rc, 7.0, p.up));
             }
-            g.text(c.name(), rc, sty, p.muted.mix(p.text, k.max(heat)), Al::C);
+            g.text(tr(c.name()), rc, sty, p.muted.mix(p.text, k.max(heat)), Al::C);
             if k > 0.0 {
                 let line = r(rc.x + 12.0, rc.bottom() - 4.0, rc.w - 24.0, 2.0);
                 g.fade(k, || g.rect(line, 1.0, p.accent));
@@ -188,26 +189,26 @@ fn head(ui: &mut Ui, m: &Model) -> f32 {
     if w.cat == Cat::Vivos && w.q.is_empty() {
         let on = m.vivo().is_some();
         let bw = if on { 262.0 } else { 160.0 };
-        let ask = "Cole um link: vídeo ou canal do YouTube, X, um site…";
+        let ask = tr("Cole um link: vídeo ou canal do YouTube, X, um site…");
         field_at(ui, m, r(X, y, W - bw - 10.0, 36.0), Input::Vivo, "", ask);
-        ui.button(r(X + W - bw, y, 160.0, 36.0), "Escolher arquivo…", Act::VivoFile, !on);
+        ui.button(r(X + W - bw, y, 160.0, 36.0), tr("Escolher arquivo…"), Act::VivoFile, !on);
         if on {
-            ui.button(r(X + W - 94.0, y, 94.0, 36.0), "Desligar", Act::VivoStop, false);
+            ui.button(r(X + W - 94.0, y, 94.0, 36.0), tr("Desligar"), Act::VivoStop, false);
         }
         y += 46.0;
         // de onde vêm os quadros abaixo: os guardados ou um canal
-        let hide = if m.cfg.esconder_miniaturas { "Mostrar miniaturas" } else { "Esconder miniaturas" };
+        let hide = if m.cfg.esconder_miniaturas { tr("Mostrar miniaturas") } else { tr("Esconder miniaturas") };
         let sty = txt(13.0).bold();
         let hw = g.width(hide, sty) + 26.0;
         ui.button(r(X + W - hw, y, hw, 32.0), hide, Act::VivoHide, false);
         let mut right = X + W - hw - 8.0;
         if w.canal.as_ref().is_some_and(|c| m.st.canais.iter().any(|k| k.id == *c)) {
-            ui.button(r(right - 100.0, y, 100.0, 32.0), "Tirar canal", Act::CanalDel, false);
+            ui.button(r(right - 100.0, y, 100.0, 32.0), tr("Tirar canal"), Act::CanalDel, false);
             right -= 108.0;
         }
         let mut x = X;
         let tabs = m.st.canais.iter().map(|c| (Some(c.id.clone()), c.nome.as_str()));
-        for (i, (id_, name)) in std::iter::once((None, "Guardados")).chain(tabs).enumerate() {
+        for (i, (id_, name)) in std::iter::once((None, tr("Guardados"))).chain(tabs).enumerate() {
             let cw = (g.width(name, sty) + 26.0).min(180.0);
             if x + cw > right {
                 (x, y, right) = (X, y + 38.0, X + W);
@@ -225,8 +226,8 @@ fn head(ui: &mut Ui, m: &Model) -> f32 {
     let n = w.mine.len();
     let what = match n {
         0 => String::new(),
-        1 => format!("1 papel, {}", crate::papel::megas(w.bytes)),
-        _ => format!("{n} papéis, {} no total. Os mais novos primeiro", crate::papel::megas(w.bytes)),
+        1 => tf!("1 papel, {}", crate::papel::megas(w.bytes)),
+        _ => tf!("{} papéis, {} no total. Os mais novos primeiro", n, crate::papel::megas(w.bytes)),
     };
     g.text(&what, r(X, y, W, 22.0), txt(13.0), p.muted, Al::L);
     // por assunto, do que tem mais ao que tem menos
@@ -241,7 +242,7 @@ fn head(ui: &mut Ui, m: &Model) -> f32 {
     let all = std::iter::once((None, n)).chain(by.into_iter().map(|b| (Some(b.0.to_string()), b.1)));
     y += 28.0;
     for (pick, many) in all {
-        let label = format!("{}  {many}", pick.as_deref().unwrap_or("Todos"));
+        let label = format!("{}  {many}", pick.as_deref().map_or(tr("Todos"), crate::papel::rotulo));
         let cw = g.width(&label, sty) + 24.0;
         if x + cw > X + W {
             break;
@@ -261,7 +262,7 @@ fn note(ui: &mut Ui, m: &Model, y: f32) -> f32 {
     let (g, p, w) = (ui.g, ui.p, &m.walls);
     if w.q.is_empty() && w.cat.tints() {
         let on = m.cfg.papel_nas_cores_do_tema;
-        let label = format!("Só nas cores do tema {}", m.cfg.tema.name());
+        let label = tf!("Só nas cores do tema {}", m.cfg.tema.name());
         let lw = g.width(&label, txt(13.0));
         ui.row(r(X - 6.0, y, lw + 40.0, 28.0), Act::WallTint, &label);
         let (glyph, c) = if on { ('\u{E73A}', p.accent) } else { ('\u{E739}', p.muted) };
@@ -270,11 +271,11 @@ fn note(ui: &mut Ui, m: &Model, y: f32) -> f32 {
     } else {
         let what = match w.cat {
             _ if !w.q.is_empty() => match &w.corrigido {
-                Some(c) => format!("Quase nada com “{}”. Mostrando “{c}”", w.q),
-                None => format!("Resultados de “{}”", w.q),
+                Some(c) => tf!("Quase nada com “{}”. Mostrando “{}”", w.q, c),
+                None => tf!("Resultados de “{}”", w.q),
             },
-            Cat::Tema => format!("Escolhidos para combinar com o {}", m.cfg.tema.name()),
-            _ => "As fotos mais recentes do Bing, em 4K".into(),
+            Cat::Tema => tf!("Escolhidos para combinar com o {}", m.cfg.tema.name()),
+            _ => tr("As fotos mais recentes do Bing, em 4K").into(),
         };
         g.text(&what, r(X, y, W, 28.0), txt(13.0), p.muted, Al::L);
     }
@@ -297,10 +298,10 @@ fn photos(ui: &mut Ui, m: &Model, h: f32, scroll: f32, top: f32) -> f32 {
     }
     if w.items.is_empty() && !w.loading && w.error.is_none() {
         let t = match w.cat {
-            _ if w.canal.is_some() => "Esse canal não tem vídeo recente",
-            _ if vivos => "Escolha um vídeo ou GIF do PC, ou cole um link. O que você usar fica guardado aqui.",
-            Cat::Baixados if saved => "Nada baixado ainda. O que você escolher em Descobrir fica guardado aqui.",
-            _ => "Nada encontrado. Tente outra palavra.",
+            _ if w.canal.is_some() => tr("Esse canal não tem vídeo recente"),
+            _ if vivos => tr("Escolha um vídeo ou GIF do PC, ou cole um link. O que você usar fica guardado aqui."),
+            Cat::Baixados if saved => tr("Nada baixado ainda. O que você escolher em Descobrir fica guardado aqui."),
+            _ => tr("Nada encontrado. Tente outra palavra."),
         };
         g.text(t, r(X, y, W, 26.0), txt(14.0), p.muted, Al::L);
         y += 34.0;
@@ -334,9 +335,10 @@ fn photos(ui: &mut Ui, m: &Model, h: f32, scroll: f32, top: f32) -> f32 {
         let hot = ui.hit(
             area,
             Act::WallUse(i),
-            format!(
-                "Usar este papel. {name}{}",
-                if !saved && w.mine.contains(crate::papel::chave(&it.id)) { ". Já está no PC" } else { "" }
+            tf!(
+                "Usar este papel. {}{}",
+                name,
+                if !saved && w.mine.contains(crate::papel::chave(&it.id)) { tr(". Já está no PC") } else { "" }
             ),
         );
         let del = r(rc.x + 6.0, rc.y + 6.0, 24.0, 24.0);
@@ -345,8 +347,8 @@ fn photos(ui: &mut Ui, m: &Model, h: f32, scroll: f32, top: f32) -> f32 {
         // o que está em uso não tem como apagar
         let bin = saved && !w.current.iter().any(using);
         let (drop, say) = match saved {
-            true => (Act::WallDel(i), "Apagar do PC (vai para a Lixeira)"),
-            false => (Act::VivoDel(i), "Tirar da lista (o arquivo continua no PC)"),
+            true => (Act::WallDel(i), tr("Apagar do PC (vai para a Lixeira)")),
+            false => (Act::VivoDel(i), tr("Tirar da lista (o arquivo continua no PC)")),
         };
         let can = bin || vivos && w.canal.is_none();
         let over = can && area.h == rc.h && ui.hit(del, drop, say);
@@ -375,7 +377,7 @@ fn photos(ui: &mut Ui, m: &Model, h: f32, scroll: f32, top: f32) -> f32 {
         let foot = r(rc.x, rc.bottom() - 28.0, rc.w, 28.0);
         if let Some(f) = busy {
             g.rect(rc, 7.0, Col { a: 0.80, ..p.bg });
-            let label = if f >= 1.0 || f < 0.0 { "Aplicando…".into() } else { format!("Baixando {:.0}%", f * 100.0) };
+            let label = if f >= 1.0 || f < 0.0 { tr("Aplicando…").into() } else { tf!("Baixando {:.0}%", f * 100.0) };
             let y = rc.y + th / 2.0 - if f < 0.0 { 12.0 } else { 24.0 };
             g.text(&label, r(rc.x, y, rc.w, 24.0), txt(13.0).bold(), p.text, Al::C);
             if f >= 0.0 {
@@ -407,7 +409,7 @@ fn photos(ui: &mut Ui, m: &Model, h: f32, scroll: f32, top: f32) -> f32 {
         if !vivos && !saved && w.mine.contains(key) && busy.is_none() {
             let b = r(rc.x + 6.0, rc.y + 6.0, 46.0, 22.0);
             g.rect(b, 6.0, Col { a: 0.88, ..p.bg });
-            g.text("No PC", b, txt(12.0).bold(), p.text, Al::C);
+            g.text(tr("No PC"), b, txt(12.0).bold(), p.text, Al::C);
         }
         if can && (h > 0.0 || over) {
             let k = h.max(f32::from(u8::from(over)));
@@ -424,17 +426,17 @@ fn photos(ui: &mut Ui, m: &Model, h: f32, scroll: f32, top: f32) -> f32 {
     }
     y += (w.items.len() + ghosts).div_ceil(COLS) as f32 * (th + GAP) + 4.0;
     let from = match w.cat {
-        _ if !w.q.is_empty() => "Do Wallhaven, do Danbooru e do Wikimedia Commons, só conteúdo livre.",
-        Cat::Anime => "Do Wallhaven e do Danbooru, só conteúdo livre.",
-        Cat::Natureza | Cat::Cidade => "Do Wallhaven e do Wikimedia Commons.",
-        Cat::Espaco => "Do Wallhaven e da NASA.",
-        Cat::Pinturas => "Do Wallhaven e do Museu de Arte de Cleveland, em domínio público.",
-        Cat::Dia => "Fotos do Bing, para uso como papel de parede.",
+        _ if !w.q.is_empty() => tr("Do Wallhaven, do Danbooru e do Wikimedia Commons, só conteúdo livre."),
+        Cat::Anime => tr("Do Wallhaven e do Danbooru, só conteúdo livre."),
+        Cat::Natureza | Cat::Cidade => tr("Do Wallhaven e do Wikimedia Commons."),
+        Cat::Espaco => tr("Do Wallhaven e da NASA."),
+        Cat::Pinturas => tr("Do Wallhaven e do Museu de Arte de Cleveland, em domínio público."),
+        Cat::Dia => tr("Fotos do Bing, para uso como papel de parede."),
         Cat::Baixados => "",
         Cat::Vivos => {
-            "Links tocam pela internet: o site sabe que você abriu. Os do X passam pelo vxtwitter e ficam no PC."
+            tr("Links tocam pela internet: o site sabe que você abriu. Os do X passam pelo vxtwitter e ficam no PC.")
         }
-        _ => "Imagens do wallhaven.cc, só conteúdo livre.",
+        _ => tr("Imagens do wallhaven.cc, só conteúdo livre."),
     };
     if !w.loading {
         g.text(from, r(X, y, W, 22.0), txt(12.0), p.muted, Al::L);
@@ -481,56 +483,63 @@ fn controls(ui: &mut Ui, m: &Model, mut y: f32) -> f32 {
     let opening = m.walls.opening.as_ref() == Some(&v.fonte);
     let half = W / 2.0;
     let now = match m.walls.baixando {
-        n @ 1..100 if opening => format!("Baixando… {n}%"),
-        _ if opening => "Abrindo…".into(),
-        _ => "Ligado agora".into(),
+        n @ 1..100 if opening => tf!("Baixando… {}%", n),
+        _ if opening => tr("Abrindo…").into(),
+        _ => tr("Ligado agora").into(),
     };
     g.text(&now, r(X, y, 300.0, 18.0), txt(12.0), p.muted, Al::L);
     g.text(&name, r(X, y + 18.0, half - 20.0, 24.0), txt(15.0).bold(), p.text, Al::L);
     let (caps, vel) = vivo::ler(&v.fonte).map(|f| f.aceita()).map_or((false, false), |a| (a.0, a.1));
     if vel {
-        let (glyph, say) =
-            if v.volume == 0 { ('\u{E74F}', "Ligar o som do papel") } else { ('\u{E995}', "Tirar o som do papel") };
+        let (glyph, say) = if v.volume == 0 {
+            ('\u{E74F}', tr("Ligar o som do papel"))
+        } else {
+            ('\u{E995}', tr("Tirar o som do papel"))
+        };
         ui.ibtn(r(X + half, y + 8.0, 32.0, 32.0), glyph, 16.0, Act::VivoMute, say);
         let bar = r(X + half + 44.0, y + 19.0, half - 110.0, 10.0);
-        ui.slider(bar, v.volume as f32 / 100.0, 41, Act::VivoVol, "Volume do papel");
-        let n = if v.volume == 0 { "Mudo".into() } else { format!("{}%", v.volume) };
+        ui.slider(bar, v.volume as f32 / 100.0, 41, Act::VivoVol, tr("Volume do papel"));
+        let n = if v.volume == 0 { tr("Mudo").into() } else { format!("{}%", v.volume) };
         g.text(&n, r(X + W - 56.0, y + 12.0, 56.0, 24.0), dial(14.0), p.text, Al::R);
     } else {
-        g.text("GIF não tem som", r(X + half, y + 12.0, half, 24.0), txt(13.0), p.muted, Al::L);
+        g.text(tr("GIF não tem som"), r(X + half, y + 12.0, half, 24.0), txt(13.0), p.muted, Al::L);
     }
     y += 54.0;
     let l = |s: &str| s.to_string();
-    let speed = |n: u32| format!("{}×", f64::from(n) / 100.0).replace('.', ",");
+    let speed = |n: u32| format!("{}×", f64::from(n) / 100.0).replace('.', crate::idioma::ponto());
     let set: Vec<_> = VELOCIDADES.iter().map(|n| (speed(*n), v.velocidade == *n, Ajuste::Velocidade(*n))).collect();
-    choice(ui, (X, y), "Velocidade", &set, true);
-    let rate = |n: u32| if n == 0 { l("Original") } else { n.to_string() };
+    choice(ui, (X, y), tr("Velocidade"), &set, true);
+    let rate = |n: u32| if n == 0 { l(tr("Original")) } else { n.to_string() };
     let set: Vec<_> = QUADROS.iter().map(|n| (rate(*n), v.quadros == *n, Ajuste::Quadros(*n))).collect();
-    let t = if caps { "Máximo de quadros por segundo" } else { "Quadros por segundo: quem decide é o site" };
+    let t = if caps { tr("Máximo de quadros por segundo") } else { tr("Quadros por segundo: quem decide é o site") };
     choice(ui, (X + half, y), t, &set, caps);
     y += 64.0;
     let set: Vec<_> = QUALIDADES
         .iter()
-        .zip(["Total", "Alta", "Média", "Leve"])
+        .zip([tr("Total"), tr("Alta"), tr("Média"), tr("Leve")])
         .map(|(n, s)| (l(s), v.qualidade == *n, Ajuste::Qualidade(*n)))
         .collect();
-    choice(ui, (X, y), "Qualidade", &set, true);
-    let set = [(Encaixe::Encher, "Encher"), (Encaixe::Inteiro, "Inteiro"), (Encaixe::Esticar, "Esticar")]
+    choice(ui, (X, y), tr("Qualidade"), &set, true);
+    let set = [(Encaixe::Encher, tr("Encher")), (Encaixe::Inteiro, tr("Inteiro")), (Encaixe::Esticar, tr("Esticar"))]
         .map(|(e, s)| (l(s), v.encaixe == e, Ajuste::Encaixe(e)));
-    choice(ui, (X + half, y), "Na tela", &set, true);
+    choice(ui, (X + half, y), tr("Na tela"), &set, true);
     y += 64.0;
-    let set = [(Pausa::Coberto, "Coberto ou em jogo"), (Pausa::Janela, "Com janela aberta"), (Pausa::Nunca, "Nunca")]
-        .map(|(e, s)| (l(s), v.pausa == e, Ajuste::Pausa(e)));
-    choice(ui, (X, y), "Pausar", &set, true);
+    let set = [
+        (Pausa::Coberto, tr("Coberto ou em jogo")),
+        (Pausa::Janela, tr("Com janela aberta")),
+        (Pausa::Nunca, tr("Nunca")),
+    ]
+    .map(|(e, s)| (l(s), v.pausa == e, Ajuste::Pausa(e)));
+    choice(ui, (X, y), tr("Pausar"), &set, true);
     let hint = match v.pausa {
-        Pausa::Coberto => "Parado, ele não gasta vídeo nem processador.",
-        Pausa::Janela => "Só anda com a área de trabalho livre.",
-        Pausa::Nunca => "Anda até com um jogo aberto. Gasta mais.",
+        Pausa::Coberto => tr("Parado, ele não gasta vídeo nem processador."),
+        Pausa::Janela => tr("Só anda com a área de trabalho livre."),
+        Pausa::Nunca => tr("Anda até com um jogo aberto. Gasta mais."),
     };
     g.text(hint, r(X, y + 56.0, half, 20.0), txt(12.0), p.muted, Al::L);
-    let set = [(0, "Nunca"), (15, "15 min"), (30, "30 min"), (60, "1 hora"), (1440, "1 dia")]
+    let set = [(0, tr("Nunca")), (15, "15 min"), (30, "30 min"), (60, tr("1 hora")), (1440, tr("1 dia"))]
         .map(|(n, s)| (l(s), m.cfg.trocar_animado == n, Ajuste::Troca(n)));
-    choice(ui, (X + half, y), "Trocar sozinho", &set, true);
+    choice(ui, (X + half, y), tr("Trocar sozinho"), &set, true);
     y += 88.0;
     g.rect(r(X, y, W, 1.0), 0.0, p.line);
     y + 14.0

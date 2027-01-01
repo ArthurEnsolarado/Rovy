@@ -8,15 +8,27 @@ use crate::search::{self, Index};
 use crate::theme::{Look, Palette, oklch};
 use crate::ui::{self, BAR_H, DIAL_W, Ui};
 use chrono::{Duration as Days, Local, NaiveDate, TimeZone};
-use std::sync::Arc;
+use std::collections::BTreeMap;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use windows::core::Result;
 
 const W: f32 = 1600.0;
 const H: f32 = 900.0;
 
+/// Conteúdo de exemplo: em inglês nas imagens em inglês, em português no resto.
+fn ex(pt: &'static str, en: &'static str) -> &'static str {
+    if crate::idioma::ingles() { en } else { pt }
+}
+
 /// Papel de exemplo: as imagens de `ROVY_FUNDOS`, em ordem, ou um degradê liso.
 fn fundo(i: usize, w: u32, h: u32) -> Arc<Img> {
+    static JA: Mutex<BTreeMap<(usize, u32, u32), Arc<Img>>> = Mutex::new(BTreeMap::new());
+    let mut all = JA.lock().unwrap_or_else(|e| e.into_inner());
+    all.entry((i, w, h)).or_insert_with(|| pinta(i, w, h)).clone()
+}
+
+fn pinta(i: usize, w: u32, h: u32) -> Arc<Img> {
     let dir = std::env::var("ROVY_FUNDOS").ok().and_then(|d| std::fs::read_dir(d).ok());
     let mut all: Vec<_> = dir.into_iter().flatten().flatten().map(|f| f.path()).collect();
     all.sort();
@@ -63,14 +75,21 @@ fn model(look: Look, bg: &Img) -> Model {
     m.cfg.cidade = "Recife".into();
     m.cfg.widgets = ["cpu", "memoria", "clima", "tarefas", "moedas"].map(String::from).to_vec();
     m.st.events = vec![
-        ev("Revisar o corte do vídeo", 9, 30, 90),
-        ev("Ligação com a Júlia", 16, 0, 45),
-        ev("Ceia na casa da vó", 20, 0, 180),
-        Event { start: at(10, 0) + Days::days(4), end: at(11, 0) + Days::days(4), ..ev("Dentista", 0, 0, 0) },
+        ev(ex("Revisar o corte do vídeo", "Review the video cut"), 9, 30, 90),
+        ev(ex("Ligação com a Júlia", "Call with Julia"), 16, 0, 45),
+        ev(ex("Ceia na casa da vó", "Dinner at grandma's"), 20, 0, 180),
+        Event {
+            start: at(10, 0) + Days::days(4),
+            end: at(11, 0) + Days::days(4),
+            ..ev(ex("Dentista", "Dentist"), 0, 0, 0)
+        },
     ];
     let todo = |t: &str, done| Todo { text: t.into(), done, ..Default::default() };
-    m.st.todos =
-        vec![todo("Comprar gelo", false), todo("Embrulhar presentes", false), todo("Mandar o orçamento", true)];
+    m.st.todos = vec![
+        todo(ex("Comprar gelo", "Buy ice"), false),
+        todo(ex("Embrulhar presentes", "Wrap the presents"), false),
+        todo(ex("Mandar o orçamento", "Send the quote"), true),
+    ];
     m.st.todos[0].at = Some(at(14, 20));
     m.st.todos[1].at = Some(at(18, 0));
     m.st.stash = vec!["C:\\Users\\voce\\Downloads\\orçamento.pdf".into()];
@@ -98,10 +117,10 @@ fn model(look: Look, bg: &Img) -> Model {
             cores: 6,
             threads: 12,
             mhz: 3600,
-            ram: "DDR4 3200, 2 pentes".into(),
+            ram: ex("DDR4 3200, 2 pentes", "DDR4 3200, 2 sticks").into(),
             gpu: "NVIDIA GeForce RTX 3060".into(),
             vram: 12_700_000_000,
-            disk: "SSD de exemplo 480 GB".into(),
+            disk: ex("SSD de exemplo 480 GB", "Example SSD 480 GB").into(),
         }),
         live: Some(Live {
             ghz: 4.2,
@@ -112,7 +131,7 @@ fn model(look: Look, bg: &Img) -> Model {
         }),
         procs: vec![
             Proc {
-                name: "Explorador".into(),
+                name: ex("Explorador", "Explorer").into(),
                 key: "|c:\\windows\\explorer.exe".into(),
                 exe: "C:\\Programas\\explorador.exe".into(),
                 cpu: 0.09,
@@ -120,7 +139,7 @@ fn model(look: Look, bg: &Img) -> Model {
                 gpu: 0.03,
             },
             Proc {
-                name: "Bloco de Notas".into(),
+                name: ex("Bloco de Notas", "Notepad").into(),
                 key: "|c:\\windows\\system32\\notepad.exe".into(),
                 exe: String::new(),
                 cpu: 0.06,
@@ -128,7 +147,7 @@ fn model(look: Look, bg: &Img) -> Model {
                 gpu: 0.03,
             },
             Proc {
-                name: "Sem ícone".into(),
+                name: ex("Sem ícone", "No icon").into(),
                 key: String::new(),
                 exe: String::new(),
                 cpu: 0.02,
@@ -137,19 +156,19 @@ fn model(look: Look, bg: &Img) -> Model {
             },
         ],
     };
-    m.proc_open = Some(("Explorador".into(), false));
+    m.proc_open = Some((ex("Explorador", "Explorer").into(), false));
     (m.vol, m.bright) = (0.62, Some(0.8));
     m.links = Links {
-        net: Some("Casa 5G".into()),
+        net: Some(ex("Casa 5G", "Home 5G").into()),
         wifi: Some(true),
         bt: Some(true),
-        devices: vec![("Fone sem fio".into(), Some(76))],
+        devices: vec![(ex("Fone sem fio", "Wireless headphones").into(), Some(76))],
     };
     m.music_vol = Some((0.6, false));
     m.media = Some(Media {
         web: false,
-        title: "Exemplo de música".into(),
-        artist: "Nome do artista".into(),
+        title: ex("Exemplo de música", "Example song").into(),
+        artist: ex("Nome do artista", "Artist name").into(),
         playing: true,
         pos: 96.0,
         dur: 224.0,
@@ -158,12 +177,18 @@ fn model(look: Look, bg: &Img) -> Model {
     });
     m.beat = [0.8, 0.55, 0.3];
     m.lyrics = [
-        (80.0, "O primeiro verso já passou"),
-        (88.0, "E este também ficou para trás"),
-        (95.0, "Este é o verso que está sendo cantado agora, comprido o bastante para quebrar"),
-        (101.0, "O próximo vem logo em seguida"),
+        (80.0, ex("O primeiro verso já passou", "The first line is already gone")),
+        (88.0, ex("E este também ficou para trás", "And this one is behind us too")),
+        (
+            95.0,
+            ex(
+                "Este é o verso que está sendo cantado agora, comprido o bastante para quebrar",
+                "This is the line being sung right now, long enough to wrap around",
+            ),
+        ),
+        (101.0, ex("O próximo vem logo em seguida", "The next one comes right after")),
         (108.0, ""),
-        (115.0, "Depois da pausa a voz volta"),
+        (115.0, ex("Depois da pausa a voz volta", "After the break the voice returns")),
         (122.0, "E a letra continua subindo"),
     ]
     .map(|(t, s)| (t, s.into()))
@@ -194,11 +219,11 @@ fn model(look: Look, bg: &Img) -> Model {
     m.coins = vec![("bitcoin".into(), 512_340.0, 2.4), ("ethereum".into(), 18_920.0, -1.1)];
     let exe = |n: &str, f: &str| (n.to_string(), format!("|c:\\windows\\{f}"));
     let apps = [
-        exe("Explorador", "explorer.exe"),
-        exe("Bloco de Notas", "system32\\notepad.exe"),
-        exe("Gerenciador", "system32\\taskmgr.exe"),
+        exe(ex("Explorador", "Explorer"), "explorer.exe"),
+        exe(ex("Bloco de Notas", "Notepad"), "system32\\notepad.exe"),
+        exe(ex("Gerenciador", "Manager"), "system32\\taskmgr.exe"),
         exe("Terminal", "system32\\cmd.exe"),
-        exe("Registro", "regedit.exe"),
+        exe(ex("Registro", "Registry"), "regedit.exe"),
     ];
     for (i, (n, k)) in apps.iter().enumerate() {
         if let Some(img) = search::icon(k) {
@@ -206,7 +231,7 @@ fn model(look: Look, bg: &Img) -> Model {
         }
         let wins: Vec<isize> = (0..[2, 1, 1, 3, 0][i]).map(|j| (i * 10 + j + 1) as isize).collect();
         for h in &wins {
-            let title = format!("{n}, janela {}", h % 10);
+            let title = format!("{n}, {}", h % 10);
             m.wins.push(Win { hwnd: *h, title, app: n.clone(), key: k.clone(), min: *h == 21, ..Default::default() });
         }
         m.apps.push(BarApp { key: k.clone(), name: n.clone(), pin: Some(i), wins, active: i == 1 });
@@ -273,7 +298,10 @@ fn shot(g: &Gfx, m: &Model, bg: &Img, open: f32, extra: Vec<(f32, f32, Draw)>, p
 pub fn render(dir: &str) -> Result<()> {
     let _ = std::fs::create_dir_all(dir);
     let g = Gfx::new()?;
-    for look in Look::ALL {
+    // `ROVY_TEMAS=escuro,papel` desenha só estes
+    let some = std::env::var("ROVY_TEMAS").unwrap_or_default();
+    let want = |l: &Look| some.is_empty() || some.split(',').any(|s| s == format!("{l:?}").to_lowercase());
+    for look in Look::ALL.into_iter().filter(want) {
         let bg = scene(look);
         let mut m = model(look, &bg);
         let name = |n: &str| format!("{dir}\\{look:?}-{n}.png").to_lowercase();
@@ -322,10 +350,12 @@ pub fn render(dir: &str) -> Result<()> {
         x.peek =
             Peek { music: false, name: x.wins[3].app.clone(), key: x.wins[3].key.clone(), wins: x.wins[..4].to_vec() };
         let mut y = model(look, &bg);
-        y.peek.name = "Buscar e abrir".into();
+        y.peek.name = crate::idioma::tr("Buscar e abrir").into();
         let mut tools = model(look, &bg);
         tools.panel = Panel::Atalhos;
-        for (t, tip) in x.tray.iter_mut().zip(["Spotify: tocando", "Sem novidades", ""]) {
+        for (t, tip) in
+            x.tray.iter_mut().zip([ex("Spotify: tocando", "Spotify: playing"), ex("Sem novidades", "Nothing new"), ""])
+        {
             t.tip = tip.into();
         }
         let (h, tools_h) = (height(&x), height(&tools));
@@ -430,7 +460,10 @@ pub fn render(dir: &str) -> Result<()> {
         x.walls.items.iter_mut().for_each(|i| i.about = "8,7 MB".into());
         x.walls.mine = x.walls.items.iter().map(|i| i.id.clone()).collect();
         for (i, c) in [crate::papel::Cat::Anime, crate::papel::Cat::Espaco].into_iter().cycle().enumerate().take(5) {
-            x.st.papeis.insert(format!("i{i}"), (c.name().into(), "Nebulosa do Caranguejo, NASA".into()));
+            x.st.papeis.insert(
+                format!("i{i}"),
+                (c.name().into(), ex("Nebulosa do Caranguejo, NASA", "Crab Nebula, NASA").into()),
+            );
         }
         let d: Draw = Box::new(|ui| {
             ui::panels::draw(ui, &x, 620.0, 0.0);
@@ -439,8 +472,8 @@ pub fn render(dir: &str) -> Result<()> {
         shot(&g, &m, &bg, 0.0, vec![at], &name("9-papeis-baixados"))?;
         use crate::vivo::{Salvo, Vivo};
         let names = [
-            ("C:\\v\\lagoa.mp4", "Lagoa à noite"),
-            ("https://youtu.be/dQw4w9WgXcQ", "Chuva na janela, 10 horas"),
+            ("C:\\v\\lagoa.mp4", ex("Lagoa à noite", "Lagoon at night")),
+            ("https://youtu.be/dQw4w9WgXcQ", ex("Chuva na janela, 10 horas", "Rain on the window, 10 hours")),
             ("C:\\v\\gato.gif", "gato.gif"),
         ];
         for (n, on) in [("a-animados", true), ("b-animados-vazio", false), ("c-animados-escondidos", true)] {
@@ -454,7 +487,7 @@ pub fn render(dir: &str) -> Result<()> {
                 x.walls.items = x.st.vivos.iter().map(crate::papel::vivo).collect();
                 x.cfg.vivos = vec![Vivo { fonte: names[0].0.into(), volume: 35, ..Default::default() }];
                 let c = |n: &str| crate::vivo::Canal { nome: n.into(), ..Default::default() };
-                x.st.canais = vec![c("Paisagens 4K"), c("Chuva & Lo-fi")];
+                x.st.canais = vec![c(ex("Paisagens 4K", "4K landscapes")), c(ex("Chuva & Lo-fi", "Rain & Lo-fi"))];
                 for (i, (f, _)) in names.into_iter().enumerate().take(2) {
                     x.walls.thumbs.insert(f.into(), fundo(i + 2, 256, 144));
                 }
@@ -483,15 +516,25 @@ pub fn render(dir: &str) -> Result<()> {
         ("música", Box::new(|_| {})),
         ("volume", Box::new(|m| m.flash = Some((Flash::Volume, Instant::now())))),
         ("código", Box::new(|m| m.flash = Some((Flash::Code("482913".into()), Instant::now())))),
-        ("fone", Box::new(|m| m.flash = Some((Flash::Device("Fone sem fio".into(), Some(76)), Instant::now())))),
+        (
+            "fone",
+            Box::new(|m| {
+                m.flash =
+                    Some((Flash::Device(ex("Fone sem fio", "Wireless headphones").into(), Some(76)), Instant::now()))
+            }),
+        ),
         (
             "mensagem",
             Box::new(|m| {
                 let n = Notif {
                     id: 1,
                     app: "Chat".into(),
-                    title: "Júlia".into(),
-                    body: "Chego em dez minutos, pode ir abrindo o portão da garagem".into(),
+                    title: ex("Júlia", "Julia").into(),
+                    body: ex(
+                        "Chego em dez minutos, pode ir abrindo o portão da garagem",
+                        "There in ten minutes, you can open the garage door",
+                    )
+                    .into(),
                 };
                 m.flash = Some((Flash::Message(n), Instant::now()));
             }),

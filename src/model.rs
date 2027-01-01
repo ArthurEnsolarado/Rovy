@@ -2,8 +2,10 @@
 
 use crate::edit::Edit;
 use crate::gfx::Img;
+use crate::idioma::tr;
 use crate::papel::{Cat, Onde, Wall};
 use crate::parse::{Event, clean};
+use crate::tf;
 use crate::theme::{Look, Palette, Skin};
 use crate::vivo::{Canal, Salvo, Vivo};
 use chrono::{DateTime, Datelike, Duration as Days, Local, NaiveDate, NaiveDateTime};
@@ -55,6 +57,9 @@ fn um_minuto() -> u64 {
 #[serde(default)]
 pub struct Config {
     pub tema: Look,
+    /// "pt", "en", "es"; vazio segue o Windows.
+    #[serde(default)]
+    pub idioma: String,
     /// Qual das cores de vidro; nada segue o papel de parede.
     #[serde(default)]
     pub cor_do_vidro: Option<usize>,
@@ -102,6 +107,7 @@ impl Default for Config {
         let v = |s: &[&str]| s.iter().map(|s| s.to_string()).collect();
         Config {
             tema: Look::default(),
+            idioma: String::new(),
             cor_do_vidro: None,
             versao: 1,
             papel_nas_cores_do_tema: true,
@@ -402,13 +408,13 @@ pub struct Hitch {
 
 impl Hitch {
     pub fn text(&self) -> String {
-        let who = if self.whole { "o PC inteiro travou" } else { "o Rovy travou" };
-        let mut t = format!("{who} por {:.1} s", self.secs).replace('.', ",");
+        let who = if self.whole { tr("o PC inteiro travou") } else { tr("o Rovy travou") };
+        let mut t = tf!("{} por {:.1} s", who, self.secs).replace('.', crate::idioma::ponto());
         if !self.step.is_empty() {
             t += &format!(", {}", self.step);
         }
         if !self.top.is_empty() {
-            t += &format!(". Mais pesado na hora: {}", self.top);
+            t += &tf!(". Mais pesado na hora: {}", self.top);
         }
         t
     }

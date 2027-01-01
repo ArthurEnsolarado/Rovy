@@ -17,8 +17,10 @@ pub mod switch;
 
 use crate::edit::Edit;
 use crate::gfx::*;
+use crate::idioma::tr;
 use crate::model::*;
 use crate::services::{LinkCmd, MediaCmd};
+use crate::tf;
 use crate::theme::{Col, Look, Palette, Skin};
 use chrono::{Datelike, NaiveDate};
 use std::cell::{Cell, RefCell};
@@ -114,6 +116,8 @@ pub enum Act {
     ConfigFile,
     Open(&'static str),
     Theme(Look),
+    /// "pt", "en"… ou vazio, para seguir o Windows.
+    Idioma(&'static str),
     /// Cor do vidro, pela lista de `VIDROS`.
     Vidro(Option<usize>),
     /// Assunto dos papéis baixados.
@@ -743,7 +747,7 @@ impl<'a> Ui<'a> {
 
     /// Um campo com o teclado: texto, seleção e cursor.
     pub fn editing(&mut self, s: &str, e: &Edit, rc: R, st: Sty) {
-        self.hit(rc, Act::Text, "Texto");
+        self.hit(rc, Act::Text, tr("Texto"));
         let (g, p) = (self.g, self.p);
         let (x, pan) = pan(g, s, e, rc, st);
         let (tall, mid) = (st.s * 1.25, rc.y + rc.h / 2.0);
@@ -765,7 +769,7 @@ impl<'a> Ui<'a> {
         g.rect(t, 5.0, p.up);
         if win.min && !m.sizes.contains_key(&win.hwnd) {
             self.app_icon(m, &win.key, &win.app, r(t.x + t.w / 2.0 - 20.0, t.y + t.h / 2.0 - 28.0, 40.0, 40.0));
-            g.text("Minimizada", r(t.x, t.bottom() - 34.0, t.w, 20.0), txt(12.0), p.muted, Al::C);
+            g.text(tr("Minimizada"), r(t.x, t.bottom() - 34.0, t.w, 20.0), txt(12.0), p.muted, Al::C);
             return;
         }
         let Some(size) = m.sizes.get(&win.hwnd) else { return };
@@ -876,10 +880,10 @@ const MONTHS: [&str; 12] = [
 ];
 
 pub fn weekday(d: NaiveDate) -> &'static str {
-    DAYS[d.weekday().num_days_from_monday() as usize]
+    tr(DAYS[d.weekday().num_days_from_monday() as usize])
 }
 pub fn month(d: NaiveDate) -> &'static str {
-    MONTHS[d.month0() as usize]
+    tr(MONTHS[d.month0() as usize])
 }
 pub fn first(s: &str, n: usize) -> String {
     s.chars().take(n).collect()
@@ -888,27 +892,27 @@ pub fn first(s: &str, n: usize) -> String {
 pub fn when(t: chrono::NaiveDateTime, now: chrono::NaiveDateTime) -> String {
     match (t.date() - now.date()).num_days() {
         0 => t.format("%H:%M").to_string(),
-        1 => format!("amanhã {}", t.format("%H:%M")),
-        _ => t.format("%d/%m %H:%M").to_string(),
+        1 => tf!("amanhã {}", t.format("%H:%M")),
+        _ => t.format(if crate::idioma::ingles() { "%m/%d %H:%M" } else { "%d/%m %H:%M" }).to_string(),
     }
 }
 pub fn day_name(d: NaiveDate) -> String {
-    format!("{}, {} de {}", weekday(d), d.day(), month(d))
+    tf!("{}, {} de {}", weekday(d), d.day(), month(d))
 }
 
 pub fn weather_text(code: i32) -> &'static str {
     match code {
-        0 => "Céu limpo",
-        1 => "Quase limpo",
-        2 => "Parcialmente nublado",
-        3 => "Nublado",
-        45 | 48 => "Neblina",
-        51..=57 => "Garoa",
-        61..=67 => "Chuva",
-        71..=77 | 85 | 86 => "Neve",
-        80..=82 => "Pancadas de chuva",
-        95..=99 => "Tempestade",
-        _ => "Sem descrição",
+        0 => tr("Céu limpo"),
+        1 => tr("Quase limpo"),
+        2 => tr("Parcialmente nublado"),
+        3 => tr("Nublado"),
+        45 | 48 => tr("Neblina"),
+        51..=57 => tr("Garoa"),
+        61..=67 => tr("Chuva"),
+        71..=77 | 85 | 86 => tr("Neve"),
+        80..=82 => tr("Pancadas de chuva"),
+        95..=99 => tr("Tempestade"),
+        _ => tr("Sem descrição"),
     }
 }
 
@@ -939,7 +943,7 @@ pub fn bytes(b: u64) -> String {
         i += 1;
     }
     let n = if i == 0 || v >= 100.0 { format!("{v:.0}") } else { format!("{v:.1}") };
-    format!("{}\u{A0}{}", n.replace('.', ","), ["B", "KB", "MB", "GB", "TB"][i])
+    format!("{}\u{A0}{}", n.replace('.', crate::idioma::ponto()), ["B", "KB", "MB", "GB", "TB"][i])
 }
 
 pub fn money(v: f64) -> String {

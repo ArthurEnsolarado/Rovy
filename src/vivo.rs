@@ -11,6 +11,7 @@ pub mod palco;
 pub mod teia;
 pub mod x;
 
+use crate::idioma::tr;
 use crate::model::home;
 use crate::services::{Msg, Out};
 use serde::{Deserialize, Serialize};
@@ -224,7 +225,7 @@ const REDES: [&str; 13] = [
 pub fn ler(s: &str) -> Result<Fonte, &'static str> {
     let s = s.trim().trim_matches('"');
     if s.len() > 2000 || s.chars().any(char::is_control) {
-        return Err("Esse endereço não parece certo");
+        return Err(tr("Esse endereço não parece certo"));
     }
     let b = s.as_bytes();
     if b.len() > 3 && b[0].is_ascii_alphabetic() && b[1] == b':' && (b[2] == b'\\' || b[2] == b'/') {
@@ -233,9 +234,9 @@ pub fn ler(s: &str) -> Result<Fonte, &'static str> {
         return match ext.as_str() {
             "gif" => Ok(Fonte::Gif(p)),
             e if PAGINAS.contains(&e) => Ok(Fonte::Pagina(p)),
-            "pkg" => Err("As cenas .pkg só abrem no Wallpaper Engine. Os de vídeo e de página funcionam aqui"),
+            "pkg" => Err(tr("As cenas .pkg só abrem no Wallpaper Engine. Os de vídeo e de página funcionam aqui")),
             "exe" | "dll" | "lnk" | "bat" | "cmd" | "ps1" | "msi" | "zip" | "rar" | "7z" | "txt" => {
-                Err("Esse tipo de arquivo não vira papel animado")
+                Err(tr("Esse tipo de arquivo não vira papel animado"))
             }
             // o nome é só um palpite: quem abre lê o arquivo e descobre o que ele é
             _ => Ok(Fonte::Filme(p)),
@@ -243,23 +244,23 @@ pub fn ler(s: &str) -> Result<Fonte, &'static str> {
     }
     // um caminho de rede (\\servidor) entregaria a senha do Windows a quem mandasse a configuração
     if s.starts_with("\\\\") || s.starts_with("//") {
-        return Err("Copie o arquivo para o PC primeiro");
+        return Err(tr("Copie o arquivo para o PC primeiro"));
     }
     let url = match s.split_once("://") {
         Some(("https" | "http", _)) => s.to_string(),
-        Some(_) => return Err("O endereço precisa começar com https://"),
+        Some(_) => return Err(tr("O endereço precisa começar com https://")),
         None if s.contains('.') && !s.contains(' ') => format!("https://{s}"),
-        None => return Err("Cole um link ou escolha um arquivo"),
+        None => return Err(tr("Cole um link ou escolha um arquivo")),
     };
     let rest = url.split_once("://").map_or("", |u| u.1);
     let (host, path) = rest.split_once('/').unwrap_or((rest, ""));
     let host = host.to_lowercase();
     if host.is_empty() || host.contains('@') || !url.is_ascii() || url.contains([' ', '"', '<', '>', '\\']) {
-        return Err("Esse endereço não parece certo");
+        return Err(tr("Esse endereço não parece certo"));
     }
     let bare = ["www.", "m.", "music."].iter().find_map(|p| host.strip_prefix(p)).unwrap_or(&host);
     if matches!(bare, "youtube.com" | "youtu.be" | "youtube-nocookie.com") {
-        return youtube(bare == "youtu.be", path).ok_or("Não achei o vídeo nesse link do YouTube");
+        return youtube(bare == "youtu.be", path).ok_or(tr("Não achei o vídeo nesse link do YouTube"));
     }
     let file = path.split(['?', '#']).next().unwrap_or("").to_lowercase();
     if ["mp4", "webm", "m4v", "mov"].iter().any(|e| file.ends_with(&format!(".{e}"))) {
@@ -396,12 +397,12 @@ pub fn abrir(f: Fonte) -> Result<Fonte, String> {
     let (Fonte::Filme(p) | Fonte::Gif(p) | Fonte::Pagina(p)) = &f else { return Ok(f) };
     let mut b = vec![];
     match std::fs::File::open(p).and_then(|h| h.take(4096).read_to_end(&mut b)) {
-        Ok(0) => return Err("Esse arquivo está vazio".into()),
+        Ok(0) => return Err(tr("Esse arquivo está vazio").into()),
         Ok(_) => {}
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-            return Err("Não achei esse arquivo. Ele mudou de lugar ou foi apagado?".into());
+            return Err(tr("Não achei esse arquivo. Ele mudou de lugar ou foi apagado?").into());
         }
-        Err(_) => return Err("O Windows não deixou abrir esse arquivo".into()),
+        Err(_) => return Err(tr("O Windows não deixou abrir esse arquivo").into()),
     }
     let p = p.clone();
     let ext = p.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
@@ -409,11 +410,11 @@ pub fn abrir(f: Fonte) -> Result<Fonte, String> {
         Tipo::Filme => Ok(Fonte::Filme(p)),
         Tipo::Gif => Ok(Fonte::Gif(p)),
         Tipo::Imagem | Tipo::Pagina => Ok(Fonte::Pagina(p)),
-        Tipo::Parada => Err("Essa imagem é parada, não tem o que animar".into()),
-        Tipo::Cena => Err("As cenas do Wallpaper Engine só abrem nele. Vídeo e página funcionam aqui".into()),
+        Tipo::Parada => Err(tr("Essa imagem é parada, não tem o que animar").into()),
+        Tipo::Cena => Err(tr("As cenas do Wallpaper Engine só abrem nele. Vídeo e página funcionam aqui").into()),
         // formato raro com nome de vídeo ou página: tenta assim mesmo
         Tipo::Outro if FILMES.contains(&&*ext) || PAGINAS.contains(&&*ext) => Ok(f),
-        Tipo::Outro => Err("Não reconheci esse arquivo como vídeo, GIF ou página".into()),
+        Tipo::Outro => Err(tr("Não reconheci esse arquivo como vídeo, GIF ou página").into()),
     }
 }
 
@@ -424,7 +425,7 @@ pub fn nome(s: &str) -> String {
         Ok(Fonte::Filme(p) | Fonte::FilmeReserva(p) | Fonte::Gif(p) | Fonte::Pagina(p)) => {
             p.file_stem().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()
         }
-        Ok(Fonte::YouTube { .. }) => "Vídeo do YouTube".into(),
+        Ok(Fonte::YouTube { .. }) => tr("Vídeo do YouTube").into(),
         Ok(Fonte::Site(u) | Fonte::Post(u) | Fonte::FilmeWeb(u)) => host(&u),
         Err(_) => String::new(),
     }
@@ -526,7 +527,7 @@ pub fn dono(rx: Receiver<Vec<Vivo>>, out: Out) {
             Ok(v) => {
                 let v = rx.try_iter().last().unwrap_or(v);
                 for x in v.iter().filter(|x| !want.iter().any(|w| w.fonte == x.fonte) && !exists(x)) {
-                    out.send(Msg::Vivo(Conta::Erro(x.fonte.clone(), "O arquivo não está mais lá".into())));
+                    out.send(Msg::Vivo(Conta::Erro(x.fonte.clone(), tr("O arquivo não está mais lá").into())));
                 }
                 let v: Vec<Vivo> = v.into_iter().filter(exists).collect();
                 let fresh = v != want;
@@ -548,7 +549,7 @@ pub fn dono(rx: Receiver<Vec<Vivo>>, out: Out) {
                 let who = want.first().map(|w| w.fonte.clone()).unwrap_or_default();
                 out.send(Msg::Vivo(Conta::Erro(
                     who,
-                    "O papel animado fechou sozinho várias vezes e foi pausado".into(),
+                    tr("O papel animado fechou sozinho várias vezes e foi pausado").into(),
                 )));
             }
         }
@@ -602,9 +603,10 @@ pub fn escolher() -> i32 {
             let d: IFileOpenDialog = CoCreateInstance(&FileOpenDialog, None, CLSCTX_ALL)?;
             let all = |e: &[&str]| e.iter().map(|e| format!("*.{e}")).collect::<Vec<_>>().join(";");
             let any = HSTRING::from(format!("{};*.gif;{}", all(&FILMES), all(&PAGINAS)));
-            let kind = [COMDLG_FILTERSPEC { pszName: w!("Vídeo, GIF ou página"), pszSpec: PCWSTR(any.as_ptr()) }];
+            let what = HSTRING::from(tr("Vídeo, GIF ou página"));
+            let kind = [COMDLG_FILTERSPEC { pszName: PCWSTR(what.as_ptr()), pszSpec: PCWSTR(any.as_ptr()) }];
             d.SetFileTypes(&kind)?;
-            d.SetTitle(w!("Escolher papel animado"))?;
+            d.SetTitle(&HSTRING::from(tr("Escolher papel animado")))?;
             d.SetOptions(d.GetOptions()? | FOS_FORCEFILESYSTEM | FOS_FILEMUSTEXIST)?;
             d.Show(None)?;
             let p = d.GetResult()?.GetDisplayName(SIGDN_FILESYSPATH)?;

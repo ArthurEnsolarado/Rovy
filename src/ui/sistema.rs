@@ -1,6 +1,7 @@
 //! O painel Sistema: cada peça com o nome, quanto está em uso e o que esse número quer dizer.
 
 use super::*;
+use crate::tf;
 
 pub const WIDE: f32 = 456.0;
 const X: f32 = 20.0;
@@ -49,32 +50,32 @@ fn verdict(m: &Model) -> (String, bool) {
     let s = &m.sys;
     let recent = |h: &&Hitch| (m.now - h.at).num_minutes().abs() < 60;
     if let Some(h) = m.hitch.as_ref().filter(recent) {
-        return (format!("Às {}, {}.", h.at.format("%H:%M"), h.text()), true);
+        return (tf!("Às {}, {}.", h.at.format("%H:%M"), h.text()), true);
     }
     let heavy = |by: Sort| s.procs.iter().min_by(|a, b| by.cmp(a, b)).map(|p| p.name.as_str()).unwrap_or("nenhum");
     if s.mem_total > 0 && ratio(s.mem_used, s.mem_total) > 0.9 {
-        return (format!("Memória quase cheia. Quem mais usa: {}.", heavy(Sort::Mem)), true);
+        return (tf!("Memória quase cheia. Quem mais usa: {}.", heavy(Sort::Mem)), true);
     }
     if s.cpu > 0.9 {
-        return (format!("Processador no limite. Quem mais usa: {}.", heavy(Sort::Cpu)), true);
+        return (tf!("Processador no limite. Quem mais usa: {}.", heavy(Sort::Cpu)), true);
     }
     if s.disk_total > 0 && ratio(s.disk_free, s.disk_total) < 0.05 {
-        return ("Disco quase cheio.".into(), true);
+        return (tr("Disco quase cheio.").into(), true);
     }
-    ("Nada no limite agora.".into(), false)
+    (tr("Nada no limite agora.").into(), false)
 }
 
 pub fn draw(ui: &mut Ui, m: &Model) -> f32 {
     let (g, p, s) = (ui.g, ui.p, &m.sys);
     let (h, live) = (&s.hard, s.live.as_ref());
-    g.text("Sistema", r(X, 16.0, W - 170.0, 26.0), txt(18.0).bold(), p.text, Al::L);
-    let bw = g.width("Abrir Gerenciador", txt(13.0).bold()) + 22.0;
-    ui.button(r(X + W - bw, 14.0, bw, 30.0), "Abrir Gerenciador", Act::Manager, false);
+    g.text(tr("Sistema"), r(X, 16.0, W - 170.0, 26.0), txt(18.0).bold(), p.text, Al::L);
+    let bw = g.width(tr("Abrir Gerenciador"), txt(13.0).bold()) + 22.0;
+    ui.button(r(X + W - bw, 14.0, bw, 30.0), tr("Abrir Gerenciador"), Act::Manager, false);
     let (say, bad) = verdict(m);
     let mut y = 48.0;
     y += g.para(&say, X, y, W, txt(13.0), if bad { p.alert } else { p.muted }) + 14.0;
 
-    let k = Part { what: "Processador", model: &h.cpu, value: pct(s.cpu), means: "em uso", alert: s.cpu > 0.9 };
+    let k = Part { what: tr("Processador"), model: &h.cpu, value: pct(s.cpu), means: tr("em uso"), alert: s.cpu > 0.9 };
     y = head(ui, y, k);
     // a altura toda é 100%: dá para ler o gráfico sem adivinhar a escala
     g.rect(r(X, y, W, 1.0), 0.0, p.line);
@@ -87,44 +88,44 @@ pub fn draw(ui: &mut Ui, m: &Model) -> f32 {
     y += 49.0;
     let mut a = vec![];
     if let Some(l) = live.filter(|l| l.ghz > 0.0) {
-        a.push(format!("{:.1} GHz", l.ghz).replace('.', ","));
+        a.push(format!("{:.1} GHz", l.ghz).replace('.', crate::idioma::ponto()));
     }
     if h.cores > 0 {
-        a.push(format!("{} núcleos, {} threads", h.cores, h.threads));
+        a.push(tf!("{} núcleos, {} threads", h.cores, h.threads));
     }
-    a.push(format!("{} processos", s.count));
-    y = foot(ui, y, &a.join(" · "), "últimos 2 minutos");
+    a.push(tf!("{} processos", s.count));
+    y = foot(ui, y, &a.join(" · "), tr("últimos 2 minutos"));
 
     let f = ratio(s.mem_used, s.mem_total);
     let model = format!("{} {}", bytes(s.mem_total), h.ram);
-    let k = Part { what: "Memória RAM", model: model.trim(), value: pct(f), means: "em uso", alert: f > 0.9 };
+    let k = Part { what: tr("Memória RAM"), model: model.trim(), value: pct(f), means: tr("em uso"), alert: f > 0.9 };
     y = head(ui, y, k);
     ui.ruler(r(X, y, W, 10.0), f, 61, if f > 0.9 { p.alert } else { p.accent });
     let free = s.mem_total.saturating_sub(s.mem_used);
-    let commit = format!("Confirmada {} de {}", bytes(s.commit.0), bytes(s.commit.1));
-    y = foot(ui, y + 15.0, &format!("{} em uso, {} livres", bytes(s.mem_used), bytes(free)), &commit);
+    let commit = tf!("Confirmada {} de {}", bytes(s.commit.0), bytes(s.commit.1));
+    y = foot(ui, y + 15.0, &tf!("{} em uso, {} livres", bytes(s.mem_used), bytes(free)), &commit);
 
     if !h.gpu.is_empty() {
         let v = live.and_then(|l| l.video.as_ref());
         let load = v.map_or(0.0, |v| v.load);
         let value = v.map_or("…".into(), |v| pct(v.load));
-        y = head(ui, y, Part { what: "Placa de vídeo", model: &h.gpu, value, means: "em uso", alert: false });
+        y = head(ui, y, Part { what: tr("Placa de vídeo"), model: &h.gpu, value, means: tr("em uso"), alert: false });
         ui.ruler(r(X, y, W, 10.0), load, 61, p.accent);
-        let a = v.map(|v| format!("{} de {} de memória de vídeo", bytes(v.used), bytes(h.vram)));
+        let a = v.map(|v| tf!("{} de {} de memória de vídeo", bytes(v.used), bytes(h.vram)));
         let b = v.and_then(|v| v.temp).map(|t| format!("{t:.0} °C"));
         y = foot(ui, y + 15.0, &a.unwrap_or_default(), &b.unwrap_or_default());
     }
 
     let f = ratio(s.disk_total.saturating_sub(s.disk_free), s.disk_total);
-    let k = Part { what: "Disco C:", model: &h.disk, value: pct(f), means: "cheio", alert: f > 0.95 };
+    let k = Part { what: tr("Disco C:"), model: &h.disk, value: pct(f), means: tr("cheio"), alert: f > 0.95 };
     y = head(ui, y, k);
     ui.ruler(r(X, y, W, 10.0), f, 61, if f > 0.95 { p.alert } else { p.accent });
-    let b = live.map(|l| format!("Lendo {}/s, gravando {}/s", bytes(l.read), bytes(l.write)));
-    let a = format!("{} livres de {}", bytes(s.disk_free), bytes(s.disk_total));
+    let b = live.map(|l| tf!("Lendo {}/s, gravando {}/s", bytes(l.read), bytes(l.write)));
+    let a = tf!("{} livres de {}", bytes(s.disk_free), bytes(s.disk_total));
     y = foot(ui, y + 15.0, &a, &b.unwrap_or_default());
 
-    g.text("Rede", r(X, y, 80.0, 22.0), txt(13.0), p.muted, Al::L);
-    let net = format!("Baixando {}/s, enviando {}/s", bytes(s.down), bytes(s.up));
+    g.text(tr("Rede"), r(X, y, 80.0, 22.0), txt(13.0), p.muted, Al::L);
+    let net = tf!("Baixando {}/s, enviando {}/s", bytes(s.down), bytes(s.up));
     g.text(&net, r(X, y, W, 22.0), dial(14.0), p.text, Al::R);
     y += 34.0;
     g.rect(r(X, y, W, 1.0), 0.0, p.line);
@@ -134,11 +135,11 @@ pub fn draw(ui: &mut Ui, m: &Model) -> f32 {
 fn programs(ui: &mut Ui, m: &Model, mut y: f32) -> f32 {
     let (g, p) = (ui.g, ui.p);
     let col = |i: usize, y: f32, h: f32| r(X + W - (3 - i) as f32 * COL, y, COL, h);
-    g.text("Programas mais pesados", r(X, y, W - 3.0 * COL, 26.0), txt(13.0), p.muted, Al::L);
+    g.text(tr("Programas mais pesados"), r(X, y, W - 3.0 * COL, 26.0), txt(13.0), p.muted, Al::L);
     let all = [
-        (Sort::Cpu, "CPU", "Ordenar por processador"),
-        (Sort::Mem, "RAM", "Ordenar por memória"),
-        (Sort::Gpu, "Vídeo", "Ordenar por placa de vídeo"),
+        (Sort::Cpu, "CPU", tr("Ordenar por processador")),
+        (Sort::Mem, "RAM", tr("Ordenar por memória")),
+        (Sort::Gpu, tr("Vídeo"), tr("Ordenar por placa de vídeo")),
     ];
     for (i, (by, t, name)) in all.into_iter().enumerate() {
         let on = m.proc_sort == by;
@@ -150,7 +151,7 @@ fn programs(ui: &mut Ui, m: &Model, mut y: f32) -> f32 {
     y += 30.0;
     for q in &m.sys.procs {
         let row = r(X - 8.0, y - 2.0, W + 16.0, 30.0);
-        ui.row(row, Act::Proc(q.name.clone()), format!("Opções de {}", q.name));
+        ui.row(row, Act::Proc(q.name.clone()), tf!("Opções de {}", q.name));
         ui.app_icon(m, &q.key, &q.name, r(X, y + 2.0, 22.0, 22.0));
         g.text(&q.name, r(X + 32.0, y, W - 3.0 * COL - 36.0, 26.0), txt(14.0), p.text, Al::L);
         let gpu = if m.sys.live.is_some() { pct(q.gpu) } else { "…".into() };
@@ -165,16 +166,16 @@ fn programs(ui: &mut Ui, m: &Model, mut y: f32) -> f32 {
             let sure = chosen.is_some_and(|o| o.1);
             let mut chips = vec![];
             if m.window_of(q).is_some() {
-                chips.push(("Mostrar", Act::ProcShow(q.name.clone())));
+                chips.push((tr("Mostrar"), Act::ProcShow(q.name.clone())));
             }
             if !q.exe.is_empty() {
-                chips.push(("Abrir pasta", Act::ProcFolder(q.name.clone())));
+                chips.push((tr("Abrir pasta"), Act::ProcFolder(q.name.clone())));
             }
             if crate::wins::killable(&q.exe) {
-                let t = if sure { "Encerrar mesmo?" } else { "Encerrar" };
+                let t = if sure { tr("Encerrar mesmo?") } else { tr("Encerrar") };
                 chips.push((t, Act::ProcKill(q.name.clone())));
             } else {
-                chips.push(("Ver no Gerenciador", Act::Manager));
+                chips.push((tr("Ver no Gerenciador"), Act::Manager));
             }
             let n = chips.len() as f32;
             let part = (W - 6.0 * (n - 1.0)) / n;

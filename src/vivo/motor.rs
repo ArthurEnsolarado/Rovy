@@ -7,6 +7,8 @@ use super::filme::{Filme, Gif};
 use super::palco::{Placa, Tela, longe, recorte};
 use super::teia::{Nivel, Recado, Teia};
 use super::{Conta, Encaixe, Fonte, Pausa, Vivo, ler, link, retrato, x};
+use crate::idioma::tr;
+use crate::tf;
 use crate::{gfx, wins};
 use std::collections::HashSet;
 use std::io::{BufRead, Read};
@@ -128,8 +130,8 @@ impl Cena {
             }
             Err(e) if e.code() == E_INVALIDARG && !e.message().is_empty() => c.falhou(e.message()),
             Err(e) => c.falhou(match ler(&c.cfg.fonte) {
-                Ok(Fonte::Gif(_)) => "Esse GIF não abriu. Ele pode estar estragado ou ser grande demais".into(),
-                _ => format!("Não deu para tocar: {}", e.message()),
+                Ok(Fonte::Gif(_)) => tr("Esse GIF não abriu. Ele pode estar estragado ou ser grande demais").into(),
+                _ => tf!("Não deu para tocar: {}", e.message()),
             }),
         }
         Ok(c)
@@ -297,7 +299,7 @@ impl Cena {
             return Ok(());
         }
         if self.visto.is_none() && now - self.nasceu > Duration::from_secs(40) {
-            self.falhou("Demorou demais para abrir. Confira o link e a internet".into());
+            self.falhou(tr("Demorou demais para abrir. Confira o link e a internet").into());
             return Ok(());
         }
         if let Toca::Teia(v) = &self.toca {
@@ -404,7 +406,7 @@ impl Cena {
                 let d = match g.proximo() {
                     Ok(d) => d,
                     Err(_) => {
-                        self.falhou("Esse GIF está estragado no meio".into());
+                        self.falhou(tr("Esse GIF está estragado no meio").into());
                         return Ok(());
                     }
                 };

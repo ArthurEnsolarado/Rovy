@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::acha::So;
+use crate::tf;
 
 pub const SEARCH_W: f32 = 640.0;
 const X: f32 = 14.0;
@@ -16,7 +17,7 @@ pub fn draw(ui: &mut Ui, m: &Model, h: f32) -> f32 {
     let q = r(X + 50.0, 0.0, SEARCH_W - 90.0, 60.0);
     let st = txt(20.0);
     if s.q.is_empty() {
-        let hint = if s.deaf { "Clique aqui para digitar" } else { "Apps, projetos, pastas, arquivos, contas" };
+        let hint = if s.deaf { tr("Clique aqui para digitar") } else { tr("Apps, projetos, pastas, arquivos, contas") };
         g.text(hint, r(q.x + 6.0, 0.0, q.w, 60.0), st, p.muted, Al::L);
     }
     if s.deaf {
@@ -39,7 +40,7 @@ pub fn draw(ui: &mut Ui, m: &Model, h: f32) -> f32 {
         g.text(so.name(), rc, txt(13.0), if on { p.on_accent } else { p.muted.mix(p.text, h) }, Al::C);
         x += w + 4.0;
     }
-    g.text("Tab troca", r(x, 68.0, SEARCH_W - X - 8.0 - x, 28.0), txt(12.0), p.muted, Al::R);
+    g.text(tr("Tab troca"), r(x, 68.0, SEARCH_W - X - 8.0 - x, 28.0), txt(12.0), p.muted, Al::R);
     let mut y = 104.0;
 
     if s.grid() {
@@ -68,7 +69,7 @@ pub fn draw(ui: &mut Ui, m: &Model, h: f32) -> f32 {
         y += s.found.len().div_ceil(COLS) as f32 * 92.0 + 6.0;
         g.rect(r(X + 8.0, y, SEARCH_W - 2.0 * X - 16.0, 1.0), 0.0, p.line);
         g.text(
-            "Digite, por exemplo:   “18% de 240”   “timer 10 min”   “projetos”      Botão direito num app: fixar",
+            tr("Digite, por exemplo:   “18% de 240”   “timer 10 min”   “projetos”      Botão direito num app: fixar"),
             r(X + 8.0, y + 1.0, SEARCH_W - 2.0 * X - 16.0, 38.0),
             txt(13.0),
             p.muted,
@@ -97,7 +98,7 @@ pub fn draw(ui: &mut Ui, m: &Model, h: f32) -> f32 {
         let confirm = on && s.confirm;
         // O resultado de uma conta merece corpo de instrumento.
         let big = matches!(f.act, Do::Copy(_));
-        let label = if confirm { format!("{}? Enter de novo confirma", f.title) } else { f.title.clone() };
+        let label = if confirm { tf!("{}? Enter de novo confirma", f.title) } else { f.title.clone() };
         let sty = if big { dial(24.0) } else { txt(15.0) };
         let app = on && matches!(f.act, Do::Launch(_));
         let end = SEARCH_W - X - if app { 126.0 } else { 90.0 };
@@ -109,15 +110,15 @@ pub fn draw(ui: &mut Ui, m: &Model, h: f32) -> f32 {
         }
         if on {
             let t = match f.act {
-                Do::Copy(_) => "Copiar",
-                Do::Focus(_) => "Ir",
-                Do::Run(_) if confirm => "Confirmar",
-                Do::Run(_) => "Fazer",
-                Do::Theme(_) => "Usar",
-                Do::Walls(_) => "Ver",
-                Do::Vivo(None) => "Desligar",
-                Do::Vivo(_) => "Usar",
-                _ => "Abrir",
+                Do::Copy(_) => tr("Copiar"),
+                Do::Focus(_) => tr("Ir"),
+                Do::Run(_) if confirm => tr("Confirmar"),
+                Do::Run(_) => tr("Fazer"),
+                Do::Theme(_) => tr("Usar"),
+                Do::Walls(_) => tr("Ver"),
+                Do::Vivo(None) => tr("Desligar"),
+                Do::Vivo(_) => tr("Usar"),
+                _ => tr("Abrir"),
             };
             g.text(t, r(SEARCH_W - X - 86.0, y, 58.0, 46.0), txt(13.0), p.muted, Al::R);
             g.icon('\u{E751}', r(SEARCH_W - X - 26.0, y, 22.0, 46.0), 13.0, p.muted);
@@ -126,15 +127,15 @@ pub fn draw(ui: &mut Ui, m: &Model, h: f32) -> f32 {
     }
     if s.found.is_empty() {
         let t = match (s.q.trim(), s.only) {
-            ("", So::Projetos) => "Procurando seus projetos nos discos…".into(),
-            ("", _) => "Digite o nome, ou parte dele".into(),
-            (q, _) => format!("Nada com “{q}” em {}", s.only.name()),
+            ("", So::Projetos) => tr("Procurando seus projetos nos discos…").into(),
+            ("", _) => tr("Digite o nome, ou parte dele").into(),
+            (q, _) => tf!("Nada com “{}” em {}", q, s.only.name()),
         };
         g.text(&t, r(X + 8.0, y, SEARCH_W - 2.0 * X - 16.0, 46.0), txt(14.0), p.muted, Al::L);
         y += 48.0;
     } else if s.found.get(s.sel).is_some_and(|f| crate::search::place(&f.act).is_some()) {
         let rc = r(X + 8.0, y, SEARCH_W - 2.0 * X - 16.0, 30.0);
-        g.text("Ctrl+Enter ou botão direito: mostrar na pasta", rc, txt(12.0), p.muted, Al::L);
+        g.text(tr("Ctrl+Enter ou botão direito: mostrar na pasta"), rc, txt(12.0), p.muted, Al::L);
         y += 26.0;
     }
     y + 8.0
@@ -143,8 +144,8 @@ pub fn draw(ui: &mut Ui, m: &Model, h: f32) -> f32 {
 fn pin(ui: &mut Ui, m: &Model, f: &Found, i: usize, rc: R) {
     let Do::Launch(p) = &f.act else { return };
     let (gl, name) = match m.cfg.pinned(p) {
-        Some(_) => ('\u{E77A}', "Desafixar da barra"),
-        None => ('\u{E718}', "Fixar na barra"),
+        Some(_) => ('\u{E77A}', tr("Desafixar da barra")),
+        None => ('\u{E718}', tr("Fixar na barra")),
     };
     ui.ibtn(rc, gl, 13.0, Act::PinFound(i), name);
 }
