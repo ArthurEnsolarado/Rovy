@@ -3,7 +3,9 @@
 A new bar, search and Alt+Tab for Windows 11, in the colors of your wallpaper.
 Made in Rust with Direct2D: no account, no ads. English, Spanish and Portuguese.
 
-[Leia em português](LEIAME.md)
+[![version](https://img.shields.io/github/v/release/ArthurEnsolarado/Rovy?style=flat&color=E8B27D&label=version)](https://github.com/ArthurEnsolarado/Rovy/releases/latest) [![downloads](https://img.shields.io/github/downloads/ArthurEnsolarado/Rovy/total?style=flat&color=E8B27D&label=downloads)](https://github.com/ArthurEnsolarado/Rovy/releases) [![license](https://img.shields.io/github/license/ArthurEnsolarado/Rovy?style=flat&color=E8B27D&label=license)](LICENSE)
+
+**[Download for Windows](https://github.com/ArthurEnsolarado/Rovy/releases/latest)** · [Guide with pictures](docs/GUIDE.md) · [Leia em português](LEIAME.md)
 
 ![The dial, open](docs/mostrador.png)
 
@@ -18,6 +20,8 @@ Made in Rust with Direct2D: no account, no ads. English, Spanish and Portuguese.
 The program draws these pictures itself, with sample data. The paintings are public domain, from the Cleveland Museum of Art.
 
 ## Use
+
+New here? The [guide](docs/GUIDE.md) shows how to install, set up, update and remove it, step by step.
 
 Made for Windows 11. On Windows 10 the icons and fonts adapt, but the rest is untested there. Download the zip from
 [Releases](https://github.com/ArthurEnsolarado/Rovy/releases), extract it and open `rovy.exe`. It is not digitally

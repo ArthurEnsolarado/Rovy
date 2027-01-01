@@ -3,7 +3,9 @@
 Barra, busca e Alt+Tab novos para o Windows 11, nas cores do seu papel de parede.
 Feito em Rust com Direct2D: sem conta e sem anúncio. Em português, inglês e espanhol.
 
-[Read in English](README.md)
+[![versão](https://img.shields.io/github/v/release/ArthurEnsolarado/Rovy?style=flat&color=E8B27D&label=vers%C3%A3o)](https://github.com/ArthurEnsolarado/Rovy/releases/latest) [![downloads](https://img.shields.io/github/downloads/ArthurEnsolarado/Rovy/total?style=flat&color=E8B27D&label=downloads)](https://github.com/ArthurEnsolarado/Rovy/releases) [![licença](https://img.shields.io/github/license/ArthurEnsolarado/Rovy?style=flat&color=E8B27D&label=licen%C3%A7a)](LICENSE)
+
+**[Baixar para Windows](https://github.com/ArthurEnsolarado/Rovy/releases/latest)** · [Guia com imagens](docs/GUIA.md) · [Read in English](README.md)
 
 ![O mostrador aberto](docs/mostrador.png)
 
@@ -14,6 +16,8 @@ Feito em Rust com Direct2D: sem conta e sem anúncio. Em português, inglês e e
 As imagens são desenhadas pelo próprio programa, com dados de exemplo. As pinturas são de domínio público, do Museu de Arte de Cleveland.
 
 ## Usar
+
+Primeira vez? O [guia](docs/GUIA.md) mostra como instalar, ajustar, atualizar e remover, passo a passo.
 
 Feito para o Windows 11. No Windows 10 os ícones e as fontes já se adaptam, mas o resto ainda não foi testado lá. Baixe o zip em [Releases](https://github.com/ArthurEnsolarado/Rovy/releases), extraia e abra o
 `rovy.exe`. Ele não tem assinatura digital, então o Windows pode avisar que não o reconhece. O Rovy guarda uma cópia dele em `%LOCALAPPDATA%\Programs\Rovy` e
