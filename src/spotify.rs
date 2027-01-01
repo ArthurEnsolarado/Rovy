@@ -87,6 +87,14 @@ pub struct Tela {
     pub aparelho: String,
     /// O som sai pelo próprio Rovy.
     pub aqui: bool,
+    /// O volume do próprio Spotify, o mesmo da régua dele. Nada se o aparelho não deixa mudar.
+    pub volume: Option<f32>,
+}
+
+/// O volume que a API conta, de 0 a 1.
+fn volume(v: &Value) -> Option<f32> {
+    let d = &v["device"];
+    (d["supports_volume"] != false).then(|| d["volume_percent"].as_f64())?.map(|x| (x as f32 / 100.0).clamp(0.0, 1.0))
 }
 
 pub fn id_certo(s: &str) -> bool {
@@ -329,6 +337,8 @@ struct Conta {
     espera: Instant,
     /// Falhas seguidas; a próxima consulta boa apaga o aviso.
     mal: u8,
+    /// Vezes seguidas em que o Spotify negou mudar o volume: na segunda, vale só o do Windows.
+    negado: u8,
     ap: Option<Aparelho>,
     t: Tela,
 }
@@ -529,6 +539,7 @@ impl Conta {
         self.t.misturar = v["shuffle_state"] == true;
         self.t.repetir = v["repeat_state"].as_str().is_some_and(|r| r != "off");
         self.t.aparelho = clean(v["device"]["name"].as_str().unwrap_or(""), 60);
+        self.t.volume = volume(&v).filter(|_| self.negado < 2);
         let here = self.ap.as_ref().and_then(|a| a.id.as_deref());
         self.t.aqui = here.is_some() && here == v["device"]["id"].as_str();
         let now = self.t.faixa.as_ref().map(|f| f.uri.clone());
@@ -605,9 +616,17 @@ impl Conta {
                 self.olhar()?;
             }
             Cmd::Volume(v) => {
-                if let Some(a) = &mut self.ap {
-                    a.manda(json!({ "volume": v.clamp(0.0, 1.0) }));
+                let v = v.clamp(0.0, 1.0);
+                if let Some(a) = self.ap.as_mut().filter(|_| self.t.aqui) {
+                    a.manda(json!({ "volume": v }));
+                    return Ok(());
                 }
+                let n = (v * 100.0).round();
+                let r = self.pede("PUT", &format!("/me/player/volume?volume_percent={n}"), None);
+                let ok = matches!(r, Ok((200..=299, _)));
+                self.negado = if ok { 0 } else { self.negado.saturating_add(1) };
+                self.t.volume = ok.then_some(n / 100.0);
+                r?;
             }
             Cmd::Olhar(true) => {
                 if self.t.itens.is_empty() {
@@ -621,6 +640,7 @@ impl Conta {
     }
 
     fn login(&mut self, rx: &Receiver<Cmd>) {
+        self.negado = 0;
         if !id_certo(&self.conta) {
             return;
         }
@@ -654,19 +674,38 @@ pub fn dono(rx: Receiver<Cmd>, out: Out) {
         vale: now,
         espera: now,
         mal: 0,
+        negado: 0,
         ap: None,
         t: Tela::default(),
     };
     let (mut open, mut seen) = (false, now);
+    let mut later = None;
     loop {
         // com o painel fechado e sem tocar aqui, este serviço dorme
         let nap = if c.ap.is_some() || open && c.t.fase == Fase::Dentro { 400 } else { 3_600_000 };
-        let cmd = match rx.recv_timeout(Duration::from_millis(nap)) {
+        let next = later.take().map_or_else(|| rx.recv_timeout(Duration::from_millis(nap)), Ok);
+        let mut cmd = match next {
             Ok(m) => Some(m),
             Err(RecvTimeoutError::Timeout) => None,
             Err(_) => return,
         };
         let was = c.t.clone();
+        let vol = matches!(cmd, Some(Cmd::Volume(_)));
+        if let Some(Cmd::Volume(v)) = &mut cmd
+            && !c.t.aqui
+        {
+            // arrastar manda dezenas de volumes: junta os que chegam perto e pede só o último
+            let end = Instant::now() + Duration::from_millis(200);
+            while let Ok(m) = rx.recv_timeout(end.saturating_duration_since(Instant::now())) {
+                match m {
+                    Cmd::Volume(n) => *v = n,
+                    m => {
+                        later = Some(m);
+                        break;
+                    }
+                }
+            }
+        }
         match cmd {
             Some(Cmd::Conta(id)) => {
                 if id != c.conta {
@@ -731,7 +770,8 @@ pub fn dono(rx: Receiver<Cmd>, out: Out) {
                 }
             }
         }
-        if c.t != was {
+        // quem pediu um volume espera a resposta, mesmo igual
+        if c.t != was || vol {
             c.mostra();
         }
     }
@@ -755,6 +795,14 @@ mod tests {
         assert_eq!(roda(&[503, 502, 503]), (503, 3));
         assert_eq!(roda(&[429]), (429, 1));
         assert_eq!(roda(&[401]), (401, 1));
+    }
+
+    #[test]
+    fn volume_so_de_quem_deixa() {
+        assert_eq!(volume(&json!({ "device": { "volume_percent": 42, "supports_volume": true } })), Some(0.42));
+        assert_eq!(volume(&json!({ "device": { "volume_percent": 42, "supports_volume": false } })), None);
+        assert_eq!(volume(&json!({ "device": { "volume_percent": null } })), None);
+        assert_eq!(volume(&Value::Null), None);
     }
 
     #[test]

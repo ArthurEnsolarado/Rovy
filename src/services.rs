@@ -388,7 +388,12 @@ fn endpoint() -> Result<IAudioEndpointVolume> {
 }
 
 /// Quem está tocando, como o Windows o identifica.
-static PLAYER: Mutex<String> = Mutex::new(String::new());
+pub static PLAYER: Mutex<String> = Mutex::new(String::new());
+
+/// O player da vez é o aplicativo do Spotify?
+pub fn is_spotify() -> bool {
+    PLAYER.lock().unwrap_or_else(|e| e.into_inner()).to_lowercase().contains("spotify")
+}
 
 /// O programa dono desta sessão de som é o player `id`? O nome curto vem de programas comuns
 /// ("Spotify.exe", "Chrome"); os da loja trazem o identificador completo.

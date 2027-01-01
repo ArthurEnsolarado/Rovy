@@ -532,6 +532,10 @@ pub struct App {
     last_icon: Option<(isize, u32, Instant)>,
     /// O estado que acabamos de pedir ao player, até ele confirmar.
     media_ask: Option<(bool, Instant)>,
+    /// Volume e mudo do player no misturador do Windows.
+    mix: Option<(f32, bool)>,
+    /// O volume pedido ao Spotify, até ele responder.
+    vol_ask: Option<(f32, Instant)>,
     /// O painel do Spotify está à vista.
     sees_spotify: bool,
     /// Pedido de posição que o player ainda não confirmou.
@@ -640,6 +644,8 @@ impl App {
                 last_act: None,
                 last_icon: None,
                 media_ask: None,
+                mix: None,
+                vol_ask: None,
                 sees_spotify: false,
                 seek_ask: None,
                 guest: None,
@@ -1455,10 +1461,12 @@ impl App {
         if beat && self.beat_at.elapsed() >= BEAT {
             self.beat();
         }
-        let see = self.m.panel == Panel::Spotify && self.shown(K::Panel);
+        let see = self.m.panel == Panel::Spotify && self.shown(K::Panel) || self.near_spotify();
         if see != self.sees_spotify {
             self.sees_spotify = see;
-            self.act(K::Panel, Act::Spotify(crate::spotify::Cmd::Olhar(see)));
+            if self.live {
+                let _ = self.svc.spotify.send(crate::spotify::Cmd::Olhar(see));
+            }
         }
         let watch = self.live && self.m.panel == Panel::Sistema && self.shown(K::Panel);
         if sonda::WATCH.swap(watch, Relaxed) != watch && watch {
@@ -1998,9 +2006,63 @@ impl App {
     }
 
     fn on_music(&self, k: K) -> bool {
+        self.m.music_vol.is_some() && if k == K::Peek { self.m.peek.music } else { self.over_music(k) }
+    }
+
+    fn over_music(&self, k: K) -> bool {
         let mine = |a: &Act| matches!(a, Act::Music | Act::Media(_));
-        let over = || self.s[k.i()].mouse.and_then(|at| self.hit_at(k, at)).is_some_and(|h| mine(&h.act));
-        self.m.music_vol.is_some() && if k == K::Peek { self.m.peek.music } else { over() }
+        self.s[k.i()].mouse.and_then(|at| self.hit_at(k, at)).is_some_and(|h| mine(&h.act))
+    }
+
+    /// Alguém vai mexer na música do Spotify ligado? Só então vale perguntar o volume dele.
+    fn near_spotify(&self) -> bool {
+        self.m.spotify.fase == crate::spotify::Fase::Dentro
+            && self.m.media.is_some()
+            && crate::services::is_spotify()
+            && (self.shown(K::Peek) && self.m.peek.music
+                || (0..self.mons.len()).any(|n| self.over_music(K::Bar(n)) || self.over_music(K::Dial(n))))
+    }
+
+    /// O volume do próprio Spotify, quando a conta ligada deixa mexer nele.
+    fn spotify_vol(&self) -> Option<f32> {
+        self.m.spotify.volume.filter(|_| !self.m.spotify.aqui && crate::services::is_spotify())
+    }
+
+    /// O volume que se ouve. Com a conta ligada é o do Spotify, descontado o que o misturador do
+    /// Windows ainda baixa por cima.
+    fn blend(&mut self) {
+        if self.m.spotify.aqui || self.vol_ask.is_some_and(|a| a.1.elapsed() < Duration::from_secs(3)) {
+            return;
+        }
+        let to = match self.spotify_vol() {
+            Some(v) => {
+                let (k, mute) = self.mix.unwrap_or((1.0, false));
+                Some(((v * k * 100.0).round() / 100.0, mute))
+            }
+            None => self.mix,
+        };
+        if to != self.m.music_vol {
+            self.m.music_vol = to;
+            self.dirty(K::Peek);
+        }
+    }
+
+    /// O Spotify respondeu ao volume pedido: o misturador volta ao máximo, para os dois não se somarem.
+    /// Se ele negou, o pedido vale no misturador.
+    fn vol_done(&mut self) {
+        let Some((want, _)) = self.vol_ask else { return };
+        let to = match self.m.spotify.volume {
+            Some(v) if (v - want).abs() < 0.011 => 1.0,
+            Some(_) => return, // resposta de antes do pedido
+            None => want,
+        };
+        self.vol_ask = None;
+        if self.mix.is_some_and(|m| m != (to, false)) {
+            self.mix = Some((to, false));
+            if self.live {
+                let _ = self.svc.audio.send(AudioCmd::Music(to, false));
+            }
+        }
     }
 
     /// Um passo a partir do que se ouve: aumentar no mudo volta baixinho, sem susto.
@@ -2017,9 +2079,22 @@ impl App {
             return;
         }
         let v = v.clamp(0.0, 1.0);
-        self.m.music_vol = Some((v, mute));
+        let was = self.m.music_vol.replace((v, mute));
         if self.live && self.m.spotify.aqui {
             let _ = self.svc.spotify.send(crate::spotify::Cmd::Volume(if mute { 0.0 } else { v }));
+        } else if self.spotify_vol().is_some() && self.mix.is_some() && was.is_some_and(|w| w.0 == v && w.1 != mute) {
+            // só o mudo: fica no misturador, e o volume do Spotify não se perde
+            let (k, _) = self.mix.unwrap_or_default();
+            self.mix = Some((k, mute));
+            if self.live {
+                let _ = self.svc.audio.send(AudioCmd::Music(k, mute));
+            }
+        } else if self.spotify_vol().is_some() {
+            let v = if mute { 0.0 } else { v };
+            self.vol_ask = Some((v, Instant::now()));
+            if self.live {
+                let _ = self.svc.spotify.send(crate::spotify::Cmd::Volume(v));
+            }
         } else if self.live {
             let _ = self.svc.audio.send(AudioCmd::Music(v, mute));
         }
@@ -4158,13 +4233,14 @@ impl App {
                     self.m.lyrics.clear();
                 }
                 self.m.spotify = *t;
+                self.vol_done();
+                self.blend();
                 self.dirty(K::Peek);
                 self.dirty(K::Panel);
             }
-            Msg::MusicVol(_) if self.m.spotify.aqui => return,
             Msg::MusicVol(v) => {
-                self.m.music_vol = v;
-                self.dirty(K::Peek);
+                self.mix = v;
+                self.blend();
             }
             Msg::Media(mut m) => {
                 // O player demora a confirmar o play/pause: até lá vale o que foi pedido, sem piscar.
@@ -4207,6 +4283,7 @@ impl App {
                     }
                 }
                 self.m.media = m;
+                self.blend();
             }
             // a resposta pode ser da música que já passou
             Msg::Lyrics(id, l) if id == self.lyrics_for => {
@@ -5585,6 +5662,31 @@ fn usability(a: &mut App, check: &mut dyn FnMut(bool, &str)) {
     let quiet = vol(a);
     a.act(K::Peek, Act::MusicMute);
     check(quiet == (was, true) && vol(a) == (was, false), "silenciar a música volta no mesmo volume");
+    // com a conta ligada, a mesma régua move a do Spotify
+    *crate::services::PLAYER.lock().unwrap() = "Spotify.exe".into();
+    let diz = |a: &mut App, volume: Option<f32>| {
+        let fase = crate::spotify::Fase::Dentro;
+        a.news(Msg::Spotify(Box::new(crate::spotify::Tela { fase, volume, ..Default::default() })));
+    };
+    a.news(Msg::MusicVol(Some((0.5, false))));
+    diz(a, Some(0.8));
+    check(vol(a) == (0.4, false), "o volume mostrado é o que se ouve: o do Spotify pelo do Windows");
+    a.set_music(0.6, false);
+    diz(a, Some(0.8));
+    check(vol(a) == (0.6, false), "resposta velha do Spotify não puxa a régua de volta");
+    diz(a, Some(0.6));
+    check(vol(a) == (0.6, false) && a.mix == Some((1.0, false)), "ele confirma, e o do Windows deixa de descontar");
+    a.act(K::Peek, Act::MusicMute);
+    check(a.mix == Some((1.0, true)) && a.vol_ask.is_none(), "o mudo não mexe no volume do Spotify");
+    a.act(K::Peek, Act::MusicMute);
+    a.set_music(0.3, false);
+    diz(a, None);
+    check(vol(a) == (0.3, false) && a.mix == Some((0.3, false)), "se o Spotify nega, vale o volume do Windows");
+    diz(a, Some(0.9));
+    crate::services::PLAYER.lock().unwrap().clear();
+    a.news(Msg::MusicVol(Some((0.7, false))));
+    check(vol(a) == (0.7, false), "com outro player, o volume do Spotify não conta");
+    a.news(Msg::Spotify(Box::default()));
     a.act(K::Peek, Act::SeekTo(60000, 2));
     a.news(faixa("Uma", 12.0));
     check(a.m.lyric() == Some("depois"), "clicar num verso pula para ele e não volta atrás");
