@@ -12,6 +12,7 @@ use crate::input::{self, WM_LAUNCHER, WM_SWITCH, WM_SWITCH_KEY};
 use crate::model::*;
 use crate::papel::{self, Find, Onde, PaperCmd};
 use crate::parse::{self, Command, clean};
+use crate::ritmo;
 use crate::search::{self, Index};
 use crate::services::{self, AudioCmd, LinkCmd, LoadCmd, MediaCmd, Msg, NetCmd, Services, WM_SVC};
 use crate::sonda;
@@ -556,10 +557,13 @@ pub struct App {
     live: bool,
     motion: bool,
     last_frame: Instant,
+    /// Quando o último quadro foi entregue, para o `--medir`.
+    quadro: Instant,
     anchor: f32,
     /// Para onde a rolagem vai e onde ela está agora.
     scroll: f32,
     scroll_at: f32,
+    scroll_v: f32,
     /// Paleta antiga, enquanto as cores mudam: (de, para, 0 a 1).
     skins: Option<(crate::theme::Skin, crate::theme::Skin, f32)>,
     /// O item da barra sob o mouse.
@@ -675,9 +679,11 @@ impl App {
                 live,
                 motion: motion.as_bool(),
                 last_frame: now,
+                quadro: now,
                 anchor: 0.0,
                 scroll: 0.0,
                 scroll_at: 0.0,
+                scroll_v: 0.0,
                 skins: None,
                 over: None,
                 over_away: None,
@@ -752,6 +758,7 @@ impl App {
     /// Descobre os monitores e põe uma barra em cada um. Roda de novo quando um entra ou sai.
     fn place(&mut self) {
         let now = self.fake.clone().unwrap_or_else(monitors);
+        ritmo::monitores();
         let known = !self.mons.is_empty();
         if known
             && (now.len() != self.mons.len() || now.iter().zip(&self.mons).any(|(a, b)| a.0 != b.rc || a.1 != b.scale))
@@ -1168,6 +1175,8 @@ impl App {
         let off =
             (shape.x + (shape.w - s.to.w * zoom) / 2.0 + s.slide.0 * (1.0 - ink), shape.y + s.slide.1 * (1.0 - ink));
         let (body, win) = (s.to, s.win);
+        // em pixels inteiros: quebrada, as letras pulariam de um em um e as imagens não
+        let roll = (self.scroll_at * scale).round() / scale;
 
         let mut ui = Ui::new(&self.g, &self.m, matches!(k, K::Bar(_) | K::Dial(_)));
         (ui.mouse, ui.focus, ui.live, ui.down) =
@@ -1198,7 +1207,7 @@ impl App {
                         g.shift(off.0, off.1, || {
                             g.zoom(zoom, || {
                                 match k {
-                                    K::Panel => drop(ui::panels::draw(&mut ui, &self.m, body.h, self.scroll_at)),
+                                    K::Panel => drop(ui::panels::draw(&mut ui, &self.m, body.h, roll)),
                                     K::Search => drop(ui::search::draw(&mut ui, &self.m, body.h)),
                                     K::Peek => drop(ui::peek::draw(&mut ui, &self.m, body.w)),
                                     _ => ui::switch::draw(&mut ui, &self.m, body.w, body.h, screen.0 * 0.92),
@@ -1494,8 +1503,8 @@ impl App {
             if idle && !moving && !self.s.iter().any(|s| s.shown && (s.dirty || s.flow)) {
                 caixa::step(caixa::PARADO);
                 MsgWaitForMultipleObjectsEx(None, max_wait.as_millis() as u32, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
-                // a espera não é tempo de animação: contada, o primeiro quadro daria um salto
-                self.last_frame = Instant::now();
+                // a espera não é tempo de animação: o primeiro quadro anda um passo, sem salto
+                self.last_frame = Instant::now() - Duration::from_secs_f32(ritmo::periodo());
             }
             caixa::step(caixa::AVISOS);
             // uma enxurrada de avisos não segura o quadro: o resto fica para a próxima volta
@@ -1538,11 +1547,20 @@ impl App {
             }
         }
         let spent = began.elapsed();
+        if medir::AWAY.load(Relaxed) && moving {
+            let gap = self.quadro.elapsed().as_secs_f32() * 1000.0;
+            medir::QUADROS
+                .with_borrow_mut(|q| q.push((if q.is_empty() { 0.0 } else { gap }, spent.as_secs_f32() * 1000.0)));
+        }
+        self.quadro = Instant::now();
         if moving || self.s.iter().any(|s| s.shown && s.flow) {
             caixa::step(caixa::TELA);
-            unsafe {
-                let _ = DwmFlush(); // um quadro por atualização do monitor
-            }
+            let on = |k: &K| {
+                let s = &self.s[k.i()];
+                s.shown && (s.flow || s.enter < 1.0) || s.leaving
+            };
+            let at: Vec<RECT> = self.all().into_iter().filter(on).map(|k| self.mon(k).rc).collect();
+            ritmo::espera(&at); // um quadro por atualização do monitor
         }
         caixa::step(caixa::PARADO);
         self.time(moving, spent);
@@ -1627,7 +1645,7 @@ impl App {
     }
 
     fn animate(&mut self) -> bool {
-        let dt = self.last_frame.elapsed().as_secs_f32().min(0.05);
+        let dt = ritmo::passo(self.last_frame.elapsed().as_secs_f32().min(0.05));
         self.last_frame = Instant::now();
         let mut moving = false;
         // com letra o tamanho muda a cada verso: cresce e encolhe liso, sem tranco
@@ -1666,8 +1684,10 @@ impl App {
         }
         let mut at = self.scroll_at;
         if self.shown(K::Panel) && at != self.scroll {
-            at += (self.scroll - at) * (1.0 - (-dt * 18.0).exp());
-            self.scroll_at = if (at - self.scroll).abs() < 0.4 { self.scroll } else { at };
+            // mola sem quique: outro clique da roda soma embalo, em vez de dar um tranco
+            ui::spring(&mut at, &mut self.scroll_v, self.scroll, 27.0, 1.0, dt, 0.25);
+            let s = &self.s[K::Panel.i()];
+            self.scroll_at = at.clamp(0.0, (s.h - s.to.h).max(self.scroll));
             self.s[K::Panel.i()].flow = true;
             moving = true;
         }
@@ -2802,6 +2822,7 @@ impl App {
         } else {
             self.s[K::Panel.i()].slide = (0.0, -12.0);
         }
+        self.scroll_v = 0.0;
         (self.anchor, self.scroll, self.scroll_at) = (if x.is_finite() { x } else { 0.0 }, 0.0, 0.0);
         self.shut_dials();
         self.take_focus(K::Panel);
@@ -2986,6 +3007,7 @@ impl App {
             Act::Panel(p) if k == K::Panel && self.m.panel == p => {}
             Act::Aba(x) => {
                 self.commit_input(false);
+                self.scroll_v = 0.0;
                 (self.m.aba, self.scroll, self.scroll_at) = (x, 0.0, 0.0);
                 self.dirty(K::Panel);
             }
@@ -4002,7 +4024,7 @@ impl App {
             w.items.clear();
             w.thumbs.clear();
             (w.page, w.more, w.error, w.corrigido) = (0, false, None, None);
-            (self.scroll, self.scroll_at) = (0.0, 0.0);
+            (self.scroll, self.scroll_at, self.scroll_v) = (0.0, 0.0, 0.0);
         }
         w.page += 1;
         w.loading = self.live;

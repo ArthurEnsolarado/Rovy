@@ -21,7 +21,6 @@ use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering::Relaxed};
 use std::sync::mpsc::Receiver;
 use std::time::{Duration, Instant};
 use windows::Win32::Foundation::*;
-use windows::Win32::Graphics::Dwm::DwmFlush;
 use windows::Win32::Graphics::Gdi::ScreenToClient;
 use windows::Win32::System::Com::*;
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
@@ -1060,7 +1059,7 @@ fn wave(scene: &[(RECT, Arc<Img>, Arc<Img>)], begin: impl FnOnce()) -> Result<()
             let mut frame = |t01: f32| g.paint(&mut t, w as u32, h as u32, 1.0, || wave_frame(&g, &parts, t01));
             frame(0.0)?;
             let _ = ShowWindow(win, SW_SHOWNOACTIVATE);
-            let _ = DwmFlush();
+            crate::ritmo::espera(&[]);
             begin();
             let start = Instant::now();
             loop {
@@ -1071,7 +1070,7 @@ fn wave(scene: &[(RECT, Arc<Img>, Arc<Img>)], begin: impl FnOnce()) -> Result<()
                 }
                 if s < WAVE + 0.05 {
                     frame(s / WAVE)?;
-                    let _ = DwmFlush();
+                    crate::ritmo::espera(&[]);
                 } else if s < HOLD {
                     std::thread::sleep(Duration::from_millis(15));
                 } else {

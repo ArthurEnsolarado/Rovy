@@ -186,7 +186,14 @@ pub struct Gfx {
     pub soft: bool,
     dxgi: IDXGIDevice,
     dcomp: IDCompositionDevice,
-    pub dc: ID2D1DeviceContext,
+    dc: ID2D1DeviceContext,
+    /// Onde os carimbos são desenhados, sem interromper o quadro em andamento.
+    side: ID2D1DeviceContext,
+    aside: Cell<bool>,
+    /// Desenhos prontos, para colar em vez de refazer a cada quadro.
+    stamps: RefCell<HashMap<u64, ID2D1Bitmap1>>,
+    /// Degradês já na placa: criar um custa mais que desenhar com ele.
+    grads: RefCell<HashMap<u64, ID2D1GradientStopCollection>>,
     dw: IDWriteFactory,
     brush: ID2D1SolidColorBrush,
     fmts: RefCell<HashMap<(Look, Fam, u32, i32), IDWriteTextFormat>>,
@@ -242,14 +249,21 @@ impl Gfx {
                 }
             }
             let dxgi: IDXGIDevice = dev.ok_or(E_FAIL)?.cast()?;
-            let dc = D2D1CreateDevice(&dxgi, None)?.CreateDeviceContext(D2D1_DEVICE_CONTEXT_OPTIONS_NONE)?;
+            let d2d = D2D1CreateDevice(&dxgi, None)?;
+            let dc = d2d.CreateDeviceContext(D2D1_DEVICE_CONTEXT_OPTIONS_NONE)?;
+            let side = d2d.CreateDeviceContext(D2D1_DEVICE_CONTEXT_OPTIONS_NONE)?;
             dc.SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE);
+            side.SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE);
             let brush = dc.CreateSolidColorBrush(&D2D1_COLOR_F::default(), None)?;
             Ok(Gfx {
                 soft: soft && !forced,
                 dcomp: DCompositionCreateDevice(&dxgi)?,
                 dxgi,
                 dc,
+                side,
+                aside: Cell::new(false),
+                stamps: RefCell::default(),
+                grads: RefCell::default(),
                 dw: DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED)?,
                 brush,
                 fmts: RefCell::default(),
@@ -300,6 +314,10 @@ impl Gfx {
         }
     }
 
+    fn dc(&self) -> &ID2D1DeviceContext {
+        if self.aside.get() { &self.side } else { &self.dc }
+    }
+
     fn props(opts: D2D1_BITMAP_OPTIONS) -> D2D1_BITMAP_PROPERTIES1 {
         D2D1_BITMAP_PROPERTIES1 {
             pixelFormat: D2D1_PIXEL_FORMAT {
@@ -315,13 +333,13 @@ impl Gfx {
 
     fn draw(&self, scale: f32, f: impl FnOnce()) -> Result<()> {
         unsafe {
-            self.dc.BeginDraw();
+            self.dc().BeginDraw();
             self.scale.set(scale);
-            self.dc.SetTransform(&Matrix3x2 { M11: scale, M12: 0.0, M21: 0.0, M22: scale, M31: 0.0, M32: 0.0 });
-            self.dc.Clear(Some(&D2D1_COLOR_F::default()));
+            self.dc().SetTransform(&Matrix3x2 { M11: scale, M12: 0.0, M21: 0.0, M22: scale, M31: 0.0, M32: 0.0 });
+            self.dc().Clear(Some(&D2D1_COLOR_F::default()));
             self.alpha.set(1.0);
             f();
-            self.dc.EndDraw(None, None)
+            self.dc().EndDraw(None, None)
         }
     }
 
@@ -334,10 +352,10 @@ impl Gfx {
             }
             let surf: IDXGISurface = t.sc.GetBuffer(0)?;
             let props = Self::props(D2D1_BITMAP_OPTIONS_TARGET | D2D1_BITMAP_OPTIONS_CANNOT_DRAW);
-            let bmp = self.dc.CreateBitmapFromDxgiSurface(&surf, Some(&props))?;
-            self.dc.SetTarget(&bmp);
+            let bmp = self.dc().CreateBitmapFromDxgiSurface(&surf, Some(&props))?;
+            self.dc().SetTarget(&bmp);
             let done = self.draw(scale, f);
-            self.dc.SetTarget(None);
+            self.dc().SetTarget(None);
             done?;
             t.sc.Present(0, DXGI_PRESENT(0)).ok()
         }
@@ -348,7 +366,7 @@ impl Gfx {
         unsafe {
             let surf: IDXGISurface = t.sc.GetBuffer(1)?;
             let shown =
-                self.dc.CreateBitmapFromDxgiSurface(&surf, Some(&Self::props(D2D1_BITMAP_OPTIONS_CANNOT_DRAW)))?;
+                self.dc().CreateBitmapFromDxgiSurface(&surf, Some(&Self::props(D2D1_BITMAP_OPTIONS_CANNOT_DRAW)))?;
             self.pixels(&shown, t.size.0, t.size.1)
         }
     }
@@ -357,7 +375,7 @@ impl Gfx {
         unsafe {
             let size = D2D_SIZE_U { width: w, height: h };
             let props = Self::props(D2D1_BITMAP_OPTIONS_CPU_READ | D2D1_BITMAP_OPTIONS_CANNOT_DRAW);
-            let read = self.dc.CreateBitmap(size, None, 0, &props)?;
+            let read = self.dc().CreateBitmap(size, None, 0, &props)?;
             read.CopyFromBitmap(None, from, None)?;
             let map = read.Map(D2D1_MAP_OPTIONS_READ)?;
             let mut out = Vec::with_capacity((w * h * 4) as usize);
@@ -373,10 +391,10 @@ impl Gfx {
     pub fn offscreen(&self, w: u32, h: u32, scale: f32, f: impl FnOnce()) -> Result<Vec<u8>> {
         unsafe {
             let size = D2D_SIZE_U { width: w, height: h };
-            let bmp = self.dc.CreateBitmap(size, None, 0, &Self::props(D2D1_BITMAP_OPTIONS_TARGET))?;
-            self.dc.SetTarget(&bmp);
+            let bmp = self.dc().CreateBitmap(size, None, 0, &Self::props(D2D1_BITMAP_OPTIONS_TARGET))?;
+            self.dc().SetTarget(&bmp);
             let done = self.draw(scale, f);
-            self.dc.SetTarget(None);
+            self.dc().SetTarget(None);
             done?;
             self.pixels(&bmp, w, h)
         }
@@ -394,22 +412,22 @@ impl Gfx {
 
     pub fn clip(&self, rc: R, f: impl FnOnce()) {
         unsafe {
-            self.dc.PushAxisAlignedClip(&rc.d2d(), D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
+            self.dc().PushAxisAlignedClip(&rc.d2d(), D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
             f();
-            self.dc.PopAxisAlignedClip();
+            self.dc().PopAxisAlignedClip();
         }
     }
 
     pub fn shift(&self, dx: f32, dy: f32, f: impl FnOnce()) {
         unsafe {
             let mut old = Matrix3x2::default();
-            self.dc.GetTransform(&mut old);
+            self.dc().GetTransform(&mut old);
             let mut m = old;
             m.M31 += dx * old.M11;
             m.M32 += dy * old.M22;
-            self.dc.SetTransform(&m);
+            self.dc().SetTransform(&m);
             f();
-            self.dc.SetTransform(&old);
+            self.dc().SetTransform(&old);
         }
     }
 
@@ -417,10 +435,101 @@ impl Gfx {
     pub fn zoom(&self, k: f32, f: impl FnOnce()) {
         unsafe {
             let mut old = Matrix3x2::default();
-            self.dc.GetTransform(&mut old);
-            self.dc.SetTransform(&Matrix3x2 { M11: old.M11 * k, M22: old.M22 * k, ..old });
+            self.dc().GetTransform(&mut old);
+            self.dc().SetTransform(&Matrix3x2 { M11: old.M11 * k, M22: old.M22 * k, ..old });
             f();
-            self.dc.SetTransform(&old);
+            self.dc().SetTransform(&old);
+        }
+    }
+
+    /// Desenha `f` (do canto 0,0 até o tamanho de `rc`) uma vez e, daí em diante, só cola o
+    /// resultado. `key` muda quando o desenho muda.
+    pub fn stamp(&self, key: u64, rc: R, f: impl FnOnce()) {
+        let s = self.scale.get();
+        let (w, h) = (((rc.w * s).ceil() as u32).max(1), ((rc.h * s).ceil() as u32).max(1));
+        let key = {
+            let mut k = std::hash::DefaultHasher::new();
+            (key, w, h, s.to_bits()).hash(&mut k);
+            k.finish()
+        };
+        let known = self.stamps.borrow().get(&key).cloned();
+        let made = known.or_else(|| {
+            let b = self.press(w, h, s, f)?;
+            let mut all = self.stamps.borrow_mut();
+            if all.len() >= 48 {
+                all.clear();
+            }
+            all.insert(key, b.clone());
+            Some(b)
+        });
+        let Some(b) = made else { return };
+        unsafe {
+            let mut m = Matrix3x2::default();
+            self.dc().GetTransform(&mut m);
+            let (mut x, mut y) = (rc.x, rc.y);
+            if m.M11 == s {
+                // parado ou rolando: pixel com pixel, sem borrar
+                (x, y) = (((m.M31 + x * s).round() - m.M31) / s, ((m.M32 + y * s).round() - m.M32) / s);
+            }
+            let to = r(x, y, w as f32 / s, h as f32 / s).d2d();
+            self.dc().DrawBitmap(&b, Some(&to), self.alpha.get(), D2D1_INTERPOLATION_MODE_LINEAR, None, None);
+        }
+    }
+
+    fn press(&self, w: u32, h: u32, s: f32, f: impl FnOnce()) -> Option<ID2D1Bitmap1> {
+        if self.aside.get() {
+            return None; // um carimbo dentro do outro não existe
+        }
+        unsafe {
+            let size = D2D_SIZE_U { width: w, height: h };
+            let b = self.side.CreateBitmap(size, None, 0, &Self::props(D2D1_BITMAP_OPTIONS_TARGET)).ok()?;
+            self.side.SetTarget(&b);
+            let alpha = self.alpha.get();
+            self.aside.set(true);
+            let done = self.draw(s, f);
+            self.aside.set(false);
+            self.alpha.set(alpha);
+            self.side.SetTarget(None);
+            done.ok().map(|_| b)
+        }
+    }
+
+    /// Pincel de degradê de um ponto a outro, com a opacidade do momento.
+    fn blend(&self, a: (f32, f32), b: (f32, f32), stops: &[(f32, Col)]) -> Option<ID2D1LinearGradientBrush> {
+        let mut k = std::hash::DefaultHasher::new();
+        for (p, c) in stops {
+            [*p, c.r, c.g, c.b, c.a].map(f32::to_bits).hash(&mut k);
+        }
+        let k = k.finish();
+        let rt: &ID2D1RenderTarget = self.dc();
+        unsafe {
+            let known = self.grads.borrow().get(&k).cloned();
+            let col = match known {
+                Some(c) => c,
+                None => {
+                    let s: Vec<_> = stops
+                        .iter()
+                        .map(|(p, c)| D2D1_GRADIENT_STOP {
+                            position: *p,
+                            color: D2D1_COLOR_F { r: c.r, g: c.g, b: c.b, a: c.a },
+                        })
+                        .collect();
+                    let c = rt.CreateGradientStopCollection(&s, D2D1_GAMMA_2_2, D2D1_EXTEND_MODE_CLAMP).ok()?;
+                    let mut all = self.grads.borrow_mut();
+                    if all.len() >= 200 {
+                        all.clear();
+                    }
+                    all.insert(k, c.clone());
+                    c
+                }
+            };
+            let p = D2D1_LINEAR_GRADIENT_BRUSH_PROPERTIES {
+                startPoint: Vector2 { X: a.0, Y: a.1 },
+                endPoint: Vector2 { X: b.0, Y: b.1 },
+            };
+            let b = rt.CreateLinearGradientBrush(&p, None, &col).ok()?;
+            b.SetOpacity(self.alpha.get());
+            Some(b)
         }
     }
 
@@ -437,35 +546,19 @@ impl Gfx {
     /// Degradê vertical de `y0` a `y1`, em paradas (posição, cor).
     pub fn grad(&self, rc: R, rad: f32, y0: f32, y1: f32, stops: &[(f32, Col)]) {
         let rad = rad * self.look.get().round();
-        let k = self.alpha.get();
-        let s: Vec<D2D1_GRADIENT_STOP> = stops
-            .iter()
-            .map(|(p, c)| D2D1_GRADIENT_STOP {
-                position: *p,
-                color: D2D1_COLOR_F { r: c.r, g: c.g, b: c.b, a: c.a * k },
-            })
-            .collect();
-        let rt: &ID2D1RenderTarget = &self.dc;
-        unsafe {
-            let Ok(col) = rt.CreateGradientStopCollection(&s, D2D1_GAMMA_2_2, D2D1_EXTEND_MODE_CLAMP) else { return };
-            let p = D2D1_LINEAR_GRADIENT_BRUSH_PROPERTIES {
-                startPoint: Vector2 { X: 0.0, Y: y0 },
-                endPoint: Vector2 { X: 0.0, Y: y1 },
-            };
-            let Ok(b) = rt.CreateLinearGradientBrush(&p, None, &col) else { return };
-            let rr = D2D1_ROUNDED_RECT { rect: rc.d2d(), radiusX: rad, radiusY: rad };
-            self.dc.FillRoundedRectangle(&rr, &b);
-        }
+        let Some(b) = self.blend((0.0, y0), (0.0, y1), stops) else { return };
+        let rr = D2D1_ROUNDED_RECT { rect: rc.d2d(), radiusX: rad, radiusY: rad };
+        unsafe { self.dc().FillRoundedRectangle(&rr, &b) };
     }
 
     pub fn rect(&self, rc: R, rad: f32, c: Col) {
         let rad = rad * self.look.get().round();
         unsafe {
             if rad <= 0.0 {
-                self.dc.FillRectangle(&rc.d2d(), self.ink(c));
+                self.dc().FillRectangle(&rc.d2d(), self.ink(c));
             } else {
                 let rr = D2D1_ROUNDED_RECT { rect: rc.d2d(), radiusX: rad, radiusY: rad };
-                self.dc.FillRoundedRectangle(&rr, self.ink(c));
+                self.dc().FillRoundedRectangle(&rr, self.ink(c));
             }
         }
     }
@@ -473,31 +566,15 @@ impl Gfx {
     pub fn stroke(&self, rc: R, rad: f32, c: Col, w: f32) {
         let rad = rad * self.look.get().round();
         let rr = D2D1_ROUNDED_RECT { rect: rc.inset(w / 2.0).d2d(), radiusX: rad, radiusY: rad };
-        unsafe { self.dc.DrawRoundedRectangle(&rr, self.ink(c), w, None) };
+        unsafe { self.dc().DrawRoundedRectangle(&rr, self.ink(c), w, None) };
     }
 
     /// Contorno com a luz em diagonal, do canto de cima à esquerda ao de baixo à direita.
     pub fn sheen(&self, rc: R, rad: f32, w: f32, stops: &[(f32, Col)]) {
         let rad = rad * self.look.get().round();
-        let k = self.alpha.get();
-        let s: Vec<D2D1_GRADIENT_STOP> = stops
-            .iter()
-            .map(|(p, c)| D2D1_GRADIENT_STOP {
-                position: *p,
-                color: D2D1_COLOR_F { r: c.r, g: c.g, b: c.b, a: c.a * k },
-            })
-            .collect();
-        let rt: &ID2D1RenderTarget = &self.dc;
-        unsafe {
-            let Ok(col) = rt.CreateGradientStopCollection(&s, D2D1_GAMMA_2_2, D2D1_EXTEND_MODE_CLAMP) else { return };
-            let p = D2D1_LINEAR_GRADIENT_BRUSH_PROPERTIES {
-                startPoint: Vector2 { X: rc.x, Y: rc.y },
-                endPoint: Vector2 { X: rc.right(), Y: rc.bottom() },
-            };
-            let Ok(b) = rt.CreateLinearGradientBrush(&p, None, &col) else { return };
-            let rr = D2D1_ROUNDED_RECT { rect: rc.inset(w / 2.0).d2d(), radiusX: rad, radiusY: rad };
-            self.dc.DrawRoundedRectangle(&rr, &b, w, None);
-        }
+        let Some(b) = self.blend((rc.x, rc.y), (rc.right(), rc.bottom()), stops) else { return };
+        let rr = D2D1_ROUNDED_RECT { rect: rc.inset(w / 2.0).d2d(), radiusX: rad, radiusY: rad };
+        unsafe { self.dc().DrawRoundedRectangle(&rr, &b, w, None) };
     }
 
     /// Abre um buraco transparente (as miniaturas do DWM aparecem por ele).
@@ -505,15 +582,15 @@ impl Gfx {
     /// volta do modo de pintura faz a placa parar.
     pub fn holes(&self, all: impl Iterator<Item = R>, rad: f32, c: Col) {
         unsafe {
-            self.dc.SetPrimitiveBlend(D2D1_PRIMITIVE_BLEND_COPY);
+            self.dc().SetPrimitiveBlend(D2D1_PRIMITIVE_BLEND_COPY);
             all.for_each(|rc| self.rect(rc, rad, c));
-            self.dc.SetPrimitiveBlend(D2D1_PRIMITIVE_BLEND_SOURCE_OVER);
+            self.dc().SetPrimitiveBlend(D2D1_PRIMITIVE_BLEND_SOURCE_OVER);
         }
     }
 
     pub fn line(&self, a: (f32, f32), b: (f32, f32), c: Col, w: f32) {
         unsafe {
-            self.dc.DrawLine(Vector2 { X: a.0, Y: a.1 }, Vector2 { X: b.0, Y: b.1 }, self.ink(c), w, None);
+            self.dc().DrawLine(Vector2 { X: a.0, Y: a.1 }, Vector2 { X: b.0, Y: b.1 }, self.ink(c), w, None);
         }
     }
 
@@ -521,7 +598,7 @@ impl Gfx {
     pub fn shape(&self, pts: &[(f32, f32)], c: Col) {
         let made = (|| unsafe {
             let v: Vec<Vector2> = pts.iter().map(|p| Vector2 { X: p.0, Y: p.1 }).collect();
-            let geo = self.dc.GetFactory()?.CreatePathGeometry()?;
+            let geo = self.dc().GetFactory()?.CreatePathGeometry()?;
             let sink = geo.Open()?;
             sink.BeginFigure(*v.first().ok_or(E_FAIL)?, D2D1_FIGURE_BEGIN_FILLED);
             sink.AddLines(&v[1..]);
@@ -530,13 +607,13 @@ impl Gfx {
             Ok::<_, Error>(geo)
         })();
         if let Ok(geo) = made {
-            unsafe { self.dc.FillGeometry(&geo, self.ink(c), None) };
+            unsafe { self.dc().FillGeometry(&geo, self.ink(c), None) };
         }
     }
 
     pub fn dot(&self, x: f32, y: f32, rad: f32, c: Col) {
         let e = D2D1_ELLIPSE { point: Vector2 { X: x, Y: y }, radiusX: rad, radiusY: rad };
-        unsafe { self.dc.FillEllipse(&e, self.ink(c)) };
+        unsafe { self.dc().FillEllipse(&e, self.ink(c)) };
     }
 
     pub fn image(&self, img: &Img, rc: R, rad: f32) {
@@ -548,7 +625,7 @@ impl Gfx {
     fn snap(&self, rc: R) -> R {
         let s = self.scale.get();
         let mut m = Matrix3x2::default();
-        unsafe { self.dc.GetTransform(&mut m) };
+        unsafe { self.dc().GetTransform(&mut m) };
         let (x, y) = (m.M31 + rc.x * s, m.M32 + rc.y * s);
         // o que está parado tem medida redonda; no meio de um movimento, prender faria tremer
         let still = |v: f32| (v / s * 4.0 - (v / s * 4.0).round()).abs() < 0.01;
@@ -564,7 +641,7 @@ impl Gfx {
         let rad = rad * self.look.get().round();
         let Some(br) = self.photo(img, whole) else { return };
         let rr = D2D1_ROUNDED_RECT { rect: rc.d2d(), radiusX: rad, radiusY: rad };
-        unsafe { self.dc.FillRoundedRectangle(&rr, &br) };
+        unsafe { self.dc().FillRoundedRectangle(&rr, &br) };
     }
 
     /// Pinta o polígono com o pedaço de `img` que cobre `whole`.
@@ -572,7 +649,7 @@ impl Gfx {
         let v: Vec<Vector2> = pts.iter().map(|p| Vector2 { X: p.0, Y: p.1 }).collect();
         let (Some(br), Some(first)) = (self.photo(img, whole), v.first()) else { return };
         let made = (|| unsafe {
-            let geo = self.dc.GetFactory()?.CreatePathGeometry()?;
+            let geo = self.dc().GetFactory()?.CreatePathGeometry()?;
             let sink = geo.Open()?;
             sink.BeginFigure(*first, D2D1_FIGURE_BEGIN_FILLED);
             sink.AddLines(&v[1..]);
@@ -581,7 +658,7 @@ impl Gfx {
             Ok::<_, Error>(geo)
         })();
         if let Ok(geo) = made {
-            unsafe { self.dc.FillGeometry(&geo, &br, None) };
+            unsafe { self.dc().FillGeometry(&geo, &br, None) };
         }
     }
 
@@ -615,7 +692,7 @@ impl Gfx {
         if !cache.contains_key(&key) {
             let size = D2D_SIZE_U { width: img.w, height: img.h };
             let props = Self::props(D2D1_BITMAP_OPTIONS_NONE);
-            let b = unsafe { self.dc.CreateBitmap(size, Some(img.px.as_ptr().cast()), img.w * 4, &props) }.ok()?;
+            let b = unsafe { self.dc().CreateBitmap(size, Some(img.px.as_ptr().cast()), img.w * 4, &props) }.ok()?;
             cache.insert(key, (b, now));
         }
         if let Some(v) = cache.get_mut(&key) {
@@ -625,7 +702,7 @@ impl Gfx {
         let (iw, ih) = (size.width as f32, size.height as f32);
         let k = (whole.w / iw).max(whole.h / ih);
         unsafe {
-            let br = self.dc.CreateBitmapBrush(&cache[&key].0, None, None).ok()?;
+            let br = self.dc().CreateBitmapBrush(&cache[&key].0, None, None).ok()?;
             br.SetInterpolationMode1(D2D1_INTERPOLATION_MODE_HIGH_QUALITY_CUBIC);
             br.SetOpacity(self.alpha.get());
             br.SetTransform(&Matrix3x2 {
@@ -743,7 +820,7 @@ impl Gfx {
         }
         let Ok(l) = self.layout(t, rc.w, rc.h, s, false, al) else { return };
         unsafe {
-            self.dc.DrawTextLayout(
+            self.dc().DrawTextLayout(
                 Vector2 { X: rc.x, Y: rc.y },
                 &l,
                 self.ink(c),
@@ -758,7 +835,7 @@ impl Gfx {
         unsafe {
             let mut m = DWRITE_TEXT_METRICS::default();
             let _ = l.GetMetrics(&mut m);
-            self.dc.DrawTextLayout(Vector2 { X: x, Y: y }, &l, self.ink(c), D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT);
+            self.dc().DrawTextLayout(Vector2 { X: x, Y: y }, &l, self.ink(c), D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT);
             m.height
         }
     }

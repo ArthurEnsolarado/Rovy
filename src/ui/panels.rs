@@ -556,22 +556,34 @@ pub fn temas_em(ui: &mut Ui, m: &Model, (x0, y, w): (f32, f32, f32), cols: usize
             continue; // fora da vista
         }
         let skin = m.skin_for(look);
-        g.clip(card, || {
+        // o cartão é uma tela em miniatura: barra em cima, painel embaixo. Desenhado uma vez só
+        let c = |c: Col| [c.r, c.g, c.b, c.a].map(f32::to_bits);
+        let (q, n) = (&skin.bar, &skin.panel);
+        let paper = m.blur.as_ref().map(|b| b.id);
+        let key = id((
+            i,
+            paper,
+            skin.glass.to_bits(),
+            c(q.bg),
+            c(q.text),
+            c(q.accent),
+            (c(n.bg), c(n.accent)),
+            c(p.line),
+            tr("texto"),
+        ));
+        g.stamp(key, card, || {
             let mine = g.set_look(look);
+            let card = r(0.0, 0.0, cw, ch);
             match &m.blur {
                 Some(b) => g.image(b, card, 0.0),
                 None => g.rect(card, 0.0, p.line),
             }
-            // o cartão é uma tela em miniatura: barra em cima, painel embaixo
-            g.shift(x, cy, || {
-                let mut bar = Ui::themed(g, m, skin, true);
-                bar.screen = (cw, ch);
-                bar.surface(r(38.0, -20.0, cw - 76.0, 42.0), 8.0);
-                g.text("14:32", r(44.0, 0.0, 44.0, 21.0), dial(11.0).bold(), bar.p.text, Al::L);
-                bar.ruler(r(cw - 68.0, 7.0, 24.0, 8.0), 0.6, 6, bar.p.accent);
-            });
-            let (px, py) = (x + 12.0, cy + 32.0);
-            g.shift(px, py, || {
+            let mut bar = Ui::themed(g, m, skin, true);
+            bar.screen = (cw, ch);
+            bar.surface(r(38.0, -20.0, cw - 76.0, 42.0), 8.0);
+            g.text("14:32", r(44.0, 0.0, 44.0, 21.0), dial(11.0).bold(), bar.p.text, Al::L);
+            bar.ruler(r(cw - 68.0, 7.0, 24.0, 8.0), 0.6, 6, bar.p.accent);
+            g.shift(12.0, 32.0, || {
                 let mut pan = Ui::themed(g, m, skin, false);
                 (pan.at, pan.screen) = ((12.0, 32.0), (cw, ch));
                 pan.surface(r(0.0, 0.0, cw - 24.0, 80.0), 8.0);

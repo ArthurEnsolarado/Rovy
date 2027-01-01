@@ -216,7 +216,7 @@ impl Tweens {
         let now = Instant::now();
         // depois de parada, a janela recomeça num passo normal, sem salto
         let dt = self.last.replace(Some(now)).map_or(1.0, |t| (now - t).as_secs_f32());
-        self.dt.set(if dt > 0.1 { 0.016 } else { dt });
+        self.dt.set(if dt > 0.1 { crate::ritmo::periodo() } else { crate::ritmo::passo(dt) });
         self.frame.set(self.frame.get().wrapping_add(1));
         self.moving.set(false);
     }

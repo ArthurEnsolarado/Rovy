@@ -22,6 +22,7 @@ mod input;
 mod model;
 mod papel;
 mod parse;
+mod ritmo;
 mod search;
 mod services;
 mod sonda;
