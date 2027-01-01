@@ -1456,10 +1456,17 @@ fn mend(run: PCWSTR, approved: PCWSTR, exe: &std::path::Path) {
             }
         }
     }
-    // movido de pasta: conserta o caminho, mas respeita quem desligou
-    if gone(w!("Rovy")) && !turned_off(approved, w!("Rovy")) {
+    // versão nova ou pasta movida: inicia a que está em uso, mas respeita quem desligou. De dentro
+    // de um zip o programa roda numa pasta provisória, que não serve para isso
+    let name = w!("Rovy");
+    let other = reg_text(run, name).is_some_and(|v| !v.trim_matches('"').eq_ignore_ascii_case(&exe.to_string_lossy()));
+    if (gone(name) || other && !passing(exe)) && !turned_off(approved, name) {
         start_with(run, approved, exe);
     }
+}
+
+fn passing(exe: &std::path::Path) -> bool {
+    exe.starts_with(std::env::temp_dir())
 }
 
 /// Atalho no menu Iniciar: é por ele que se abre o Rovy quando ele não está aberto.
@@ -1480,7 +1487,9 @@ pub fn settle() {
     let Ok(dir) = dir else { return };
     let at = std::path::PathBuf::from(unsafe { dir.to_string() }.unwrap_or_default()).join("Rovy.lnk");
     unsafe { CoTaskMemFree(Some(dir.0.cast())) };
-    let right = search::target(&at.to_string_lossy()).is_some_and(|t| std::path::Path::new(&t).exists());
+    let right = search::target(&at.to_string_lossy()).is_some_and(|t| {
+        t.eq_ignore_ascii_case(&exe.to_string_lossy()) || passing(&exe) && std::path::Path::new(&t).exists()
+    });
     if !right {
         let _ = shortcut(&at, &exe);
     }
@@ -1519,6 +1528,15 @@ mod tests {
         let now = reg_text(run, w!("Rovy"));
         let old = reg_text(run, w!("OctaShell"));
         let alive = !turned_off(ok, w!("Rovy"));
+        // outra versão que ainda existe: passa a iniciar a que está aberta
+        text(w!("Rovy"), "\"C:\\Windows\\explorer.exe\"");
+        mend(run, ok, &exe);
+        let newest = reg_text(run, w!("Rovy"));
+        // e a que já estava certa fica, mas desligada não volta
+        text(w!("Rovy"), "\"C:\\Windows\\explorer.exe\"");
+        off(w!("Rovy"));
+        mend(run, ok, &exe);
+        let asleep = reg_text(run, w!("Rovy")).is_some_and(|v| v.contains("explorer")) && turned_off(ok, w!("Rovy"));
         // desligado pelo usuário com o nome novo: continua desligado, mesmo de pasta movida
         text(w!("Rovy"), "\"C:\\nao\\existe\\rovy.exe\"");
         off(w!("Rovy"));
@@ -1526,7 +1544,8 @@ mod tests {
         let kept = turned_off(ok, w!("Rovy"));
         unsafe { RegDeleteTreeW(HKEY_CURRENT_USER, &HSTRING::from(&base)).ok().unwrap() };
         assert_eq!(now.unwrap().trim_matches('"'), exe.to_string_lossy());
-        assert!(old.is_none() && alive && kept);
+        assert!(old.is_none() && alive && kept && asleep);
+        assert_eq!(newest.unwrap().trim_matches('"'), exe.to_string_lossy());
     }
 
     #[test]

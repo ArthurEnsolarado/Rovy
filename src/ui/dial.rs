@@ -216,15 +216,11 @@ pub fn draw(ui: &mut Ui, m: &Model, hint: Option<&str>, open: f32, w: f32, open_
     let gap = |w: f32| if w > 0.0 { w + 10.0 } else { 0.0 };
     let rw = f.ruler.map(|x| x.1 as f32 * 4.0).unwrap_or(0.0);
     let nw = ui.g.width(&f.num, NUM);
-    // anterior, tocar e próxima; com letra, o verso fica com o lugar e eles só vêm com o mouse
-    let kw = if f.song && !f.verse { KEYS } else { 0.0 };
     let ew = if f.song { super::player::PX_W } else { 0.0 };
-    let room = DIAL_W - 20.0 - 32.0 - lead - gap(rw) - gap(nw) - gap(kw) - gap(ew);
+    let room = DIAL_W - 20.0 - 32.0 - lead - gap(rw) - gap(nw) - gap(ew);
     let aw = ui.g.width(&f.a, A).min(if f.b.is_empty() { room } else { room * 0.62 });
-    // o verso curto guarda o lugar dos botões, que aparecem com o mouse
-    let aw = if f.song && f.verse { aw.max(KEYS) } else { aw };
     let bw = ui.g.width(&f.b, B).min((room - gap(aw)).max(0.0));
-    let want = (32.0 + lead + gap(aw) + gap(bw) + gap(kw) + gap(ew) + gap(rw) + gap(nw) - 10.0).max(120.0);
+    let want = (32.0 + lead + gap(aw) + gap(bw) + gap(ew) + gap(rw) + gap(nw) - 10.0).max(120.0);
 
     let e = open;
     let lerp = |a: f32, b: f32| a + (b - a) * e;
@@ -239,8 +235,8 @@ pub fn draw(ui: &mut Ui, m: &Model, hint: Option<&str>, open: f32, w: f32, open_
         let p = ui.p;
         // cada assunto novo (música, aviso, dica) sobe para o lugar
         let new = ui.ease(id((&f.a, &f.b, f.icon)), 0.0, 1.0, if f.verse { 18.0 } else { 13.0 });
-        if let Some(md) = m.media.as_ref().filter(|_| f.song) {
-            song(ui, m, md, &f, (x, sw, nw, aw, bw), new, 1.0 - e * 2.0);
+        if f.song {
+            song(ui, m, &f, (x, sw, nw, aw, bw), new, 1.0 - e * 2.0);
         } else if f.verse {
             // preso às bordas da pílula: a hora desliza com ela, e o verso é revelado
             let end = x + sw - 16.0 - nw;
@@ -293,18 +289,8 @@ pub fn draw(ui: &mut Ui, m: &Model, hint: Option<&str>, open: f32, w: f32, open_
     Size { closed_w: want, open_h: h }
 }
 
-const KEYS: f32 = 84.0;
-
-/// A pílula com música. Tudo preso às bordas dela: a largura muda e nada pula.
-fn song(
-    ui: &mut Ui,
-    m: &Model,
-    md: &Media,
-    f: &Face,
-    (x, sw, nw, aw, bw): (f32, f32, f32, f32, f32),
-    new: f32,
-    seen: f32,
-) {
+/// A pílula com música. Sem botões: clicar nela já abre o player inteiro. Tudo preso às bordas dela: a largura muda e nada pula.
+fn song(ui: &mut Ui, m: &Model, f: &Face, (x, sw, nw, aw, bw): (f32, f32, f32, f32, f32), new: f32, seen: f32) {
     let (g, p) = (ui.g, ui.p);
     let end = x + sw - 16.0 - nw;
     let px = end - 12.0 - super::player::PX_W;
@@ -312,9 +298,11 @@ fn song(
     let mine = r(x, 0.0, (end - 6.0 - x).max(0.0), PLATE_H);
     let hot = ui.hit(mine, Act::Music, tr("Música"));
     let heat = ui.heat(r(-9.0, 0.0, 1.0, 1.0), hot);
-    let keys = if f.verse { heat } else { 1.0 };
-    let (tx, stop) = (x + 44.0, px - 10.0 - (KEYS + 6.0) * keys);
+    let (tx, stop) = (x + 44.0, px - 10.0);
     g.fade(seen, || {
+        if heat > 0.0 {
+            g.fade(heat, || g.rect(r(x + 5.0, 3.0, (end - 11.0 - x).max(0.0), 28.0), 7.0, p.up));
+        }
         match &f.cover {
             Some(c) => g.image(c, r(x + 12.0, 5.0, 24.0, 24.0), 5.0),
             None => _ = g.icon('\u{E8D6}', r(x + 13.0, 0.0, 22.0, PLATE_H), 16.0, p.accent),
@@ -330,19 +318,6 @@ fn song(
         super::player::pixels(ui, m, px, PLATE_H / 2.0);
         g.text(&f.num, r(end, 0.0, nw + 2.0, PLATE_H), NUM, p.text, Al::L);
     });
-    if keys > 0.02 {
-        let (gl, name) = super::player::play_glyph(md);
-        let all = [
-            ('\u{E892}', MediaCmd::Prev, tr("Anterior")),
-            (gl, MediaCmd::Toggle, name),
-            ('\u{E893}', MediaCmd::Next, tr("Próxima")),
-        ];
-        g.fade(seen * keys, || {
-            for (i, (gl, cmd, name)) in all.into_iter().enumerate() {
-                ui.ibtn(r(stop + 6.0 + i as f32 * 28.0, 3.0, 28.0, 28.0), gl, 12.5, Act::Media(cmd), name);
-            }
-        });
-    }
 }
 
 const PAD: f32 = 22.0;

@@ -2100,9 +2100,9 @@ impl App {
     }
 
     /// O mouse está na plaqueta do player ou no que desce dela, e dá para mudar o volume dele?
-    /// O mostrador fechado está com os botões da música?
+    /// O mostrador fechado está com a música?
     fn hits_media(&self, k: K) -> bool {
-        self.m.music_vol.is_some() && self.s[k.i()].hits.iter().any(|h| matches!(h.act, Act::Media(_)))
+        self.m.music_vol.is_some() && self.s[k.i()].hits.iter().any(|h| matches!(h.act, Act::Music))
     }
 
     fn on_music(&self, k: K) -> bool {
@@ -6104,7 +6104,7 @@ fn usability(a: &mut App, check: &mut dyn FnMut(bool, &str)) {
     a.news(song(true));
     a.dirty(DIAL);
     run(a, 400);
-    check(has(a, DIAL, &Act::Media(MediaCmd::Next)), "o mostrador ganha os botões da música");
+    check(has(a, DIAL, &Act::Music), "a música vai para o mostrador");
     a.m.cfg.musica_na_barra = was;
     // ---- a música junto da hora: nela desce o player, na hora desce o calendário
     a.m.cfg.musica_no_centro = true;
@@ -6115,22 +6115,7 @@ fn usability(a: &mut App, check: &mut dyn FnMut(bool, &str)) {
     check(!has(a, BAR, &Act::Music) && find(a, &Act::Music).w > 100.0, "a música vai para a pílula da hora");
     let (song, pill) = (find(a, &Act::Music), find(a, &Act::Panel(Panel::Agenda)));
     check(pill.right() - song.right() > 40.0, "e a hora continua ao lado dela");
-    // verso de uma nota só: com o mouse em cima os botões cabem dentro da pílula
-    let (words, l) = (std::mem::take(&mut a.m.lyrics), vec![(0.0, String::new())]);
-    a.m.lyrics = l;
-    a.dirty(DIAL);
-    run(a, 700);
-    check(!has(a, DIAL, &Act::Media(MediaCmd::Prev)), "com letra, os botões saem para o verso caber");
-    a.s[DIAL.i()].mouse = Some((DIAL_W / 2.0, 12.0));
-    a.dirty(DIAL);
-    run(a, 700);
-    let (first, pill) = (find(a, &Act::Media(MediaCmd::Prev)), find(a, &Act::Music));
-    check(first.w > 0.0 && first.x >= pill.x + 30.0, "e voltam com o mouse, sem sair da pílula");
-    a.s[DIAL.i()].mouse = None;
-    a.m.lyrics = words;
-    a.dirty(DIAL);
-    run(a, 700);
-    let song = find(a, &Act::Music);
+    check(!has(a, DIAL, &Act::Media(MediaCmd::Next)), "sem botões: o clique abre o player inteiro");
     a.over = None; // o mouse chega de fora
     a.mouse_move(DIAL, (song.x + 20.0, 12.0));
     run(a, 700);
