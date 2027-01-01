@@ -42,6 +42,8 @@ pub enum Set {
     AltTab,
     Lyrics,
     Music,
+    /// O player na pílula da hora.
+    Middle,
     Web,
     Notifs,
     Autostart,

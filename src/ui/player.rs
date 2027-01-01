@@ -20,7 +20,32 @@ const LEAST: f32 = 140.0;
 pub fn room(m: &Model, screen: f32) -> Option<R> {
     let end = bar::side(screen);
     let x = 8.0 + bar::apps(m, end).1 + 8.0;
-    (m.cfg.musica_na_barra && m.media.is_some() && end - x >= LEAST).then(|| r(x, 0.0, end - x, PLATE_H))
+    (m.cfg.musica_na_barra && !m.cfg.musica_no_centro && m.media.is_some() && end - x >= LEAST)
+        .then(|| r(x, 0.0, end - x, PLATE_H))
+}
+
+/// A pílula da hora é quem mostra a música nesta tela?
+pub fn center(m: &Model, screen: f32) -> bool {
+    let busy = m.timer.is_some() || m.next_event(chrono::Duration::minutes(30)).is_some();
+    !busy && m.media.as_ref().is_some_and(|x| x.playing || m.cfg.musica_na_barra) && room(m, screen).is_none()
+}
+
+pub const PX_W: f32 = 20.0;
+
+/// O som em pixels: 7 colunas de 5 quadradinhos. Cada um acende aos poucos conforme o som passa
+/// por ele, então a grade é dura e o movimento é liso.
+pub fn pixels(ui: &Ui, m: &Model, x: f32, cy: f32) {
+    let (g, p) = (ui.g, ui.p);
+    let (x, top) = (x.round(), (cy - 7.0).round());
+    for i in 0..7usize {
+        let far = i.abs_diff(3);
+        let v = m.beat[far.min(2)] * [0.62, 0.86, 0.74, 1.0, 0.80, 0.92, 0.56][i] * 5.0;
+        for j in 0..5usize {
+            let lit = (v - j as f32 + if j == 0 { 0.5 } else { 0.0 }).clamp(0.0, 1.0);
+            let c = Col { a: p.accent.a * (0.14 + 0.86 * lit), ..p.accent };
+            g.rect(r(x + i as f32 * 3.0, top + (4 - j) as f32 * 3.0, 2.0, 2.0), 0.0, c);
+        }
+    }
 }
 
 pub fn draw(ui: &mut Ui, m: &Model, screen: f32) {
@@ -30,7 +55,7 @@ pub fn draw(ui: &mut Ui, m: &Model, screen: f32) {
     // capa, barras e botões; o que sobra é do título e do artista
     let (bars, skip) = (space.w >= FULL, space.w >= SOME);
     let btns = if skip { 108.0 } else { 42.0 };
-    let fixed = 46.0 + if bars { 66.0 } else { 8.0 } + btns;
+    let fixed = 46.0 + if bars { 46.0 } else { 8.0 } + btns;
     let left = (space.w - fixed).min(330.0);
     let tw = g.width(&md.title, ts).min(left);
     let aw = (g.width(&md.artist, by) + 12.0).min(left - tw);
@@ -58,10 +83,8 @@ pub fn draw(ui: &mut Ui, m: &Model, screen: f32) {
                 })
             });
             let x = b.right() - btns - 50.0;
-            for i in (0..5usize).filter(|_| bars) {
-                let v = m.beat[i.abs_diff(2)] * [0.72, 1.0, 0.88, 0.94, 0.66][i];
-                let h = 4.0 + 21.0 * v;
-                g.rect(r(x + i as f32 * 8.0, 17.0 - h / 2.0, 4.0, h), 2.0, p.accent);
+            if bars {
+                pixels(ui, m, x + 14.0, PLATE_H / 2.0);
             }
             let (gl, name) = play_glyph(md);
             let all = [

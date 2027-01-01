@@ -449,10 +449,10 @@ fn audio(rx: Receiver<AudioCmd>, out: Out) {
     let mut last = None;
     let mut ep = endpoint().ok();
     let mut age = Instant::now();
-    let (mut ear, mut whose) = (None, String::new());
+    let (mut ear, mut whose, mut heard) = (None, String::new(), false);
     let mut seen = Instant::now() - Duration::from_secs(1);
     let mut music = None;
-    while let Ok(cmd) = wait(&rx, Duration::from_millis(if LISTEN.load(Relaxed) { 48 } else { 250 })) {
+    while let Ok(cmd) = wait(&rx, Duration::from_millis(if LISTEN.load(Relaxed) { 30 } else { 250 })) {
         let now = PLAYER.lock().unwrap_or_else(|e| e.into_inner());
         if *now != whose {
             whose.clone_from(&now);
@@ -465,7 +465,11 @@ fn audio(rx: Receiver<AudioCmd>, out: Out) {
         if LISTEN.load(Relaxed) {
             let peak = |e: &Sound| unsafe { e.0.GetPeakValue() }.unwrap_or(0.0);
             let v = ear.iter().flatten().map(peak).fold(0.0, f32::max);
-            LEVEL.store(v.to_bits(), Relaxed);
+            // sem programa para ouvir, só o último zero
+            if ear.is_some() || heard {
+                LEVEL.store(v.to_bits(), Relaxed);
+            }
+            heard = ear.is_some();
         }
         if cmd.is_none() && seen.elapsed() < Duration::from_millis(230) {
             continue;

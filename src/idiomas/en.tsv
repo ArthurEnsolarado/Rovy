@@ -234,7 +234,6 @@ Desligado, fica só no principal	Off: only on the main one
 Nome no centro	Name in the center
 Ao passar o mouse, em vez de embaixo do item	On hover, instead of below the item
 Player na barra	Player on the bar
-Entre os apps e o centro, quando há música	Between the apps and the center, when music plays
 Navegador no player	Browser in the player
 YouTube e outras abas, além dos apps de música	YouTube and other tabs, besides music apps
 Abrir junto com o Windows	Start with Windows
@@ -656,3 +655,6 @@ baixando	down
 enviando	up
 Pico de {}/s	Peak of {}/s
 Configurações de rede	Network settings
+Quando há música	When there is music
+Player junto da hora	Player next to the time
+Desligado, fica ao lado dos apps	Off, it sits next to the apps

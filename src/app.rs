@@ -58,7 +58,7 @@ const WM_DROPPED: u32 = WM_APP + 90;
 const WM_APPBAR: u32 = WM_APP + 20;
 const WM_FOREGROUND: u32 = WM_APP + 21;
 /// Intervalo entre dois passos das barras do player.
-const BEAT: Duration = Duration::from_millis(48);
+const BEAT: Duration = Duration::from_millis(28);
 const WM_TASKBAR: u32 = WM_APP + 22;
 const WM_MOUSELEAVE: u32 = 0x02A3;
 
@@ -1430,16 +1430,22 @@ impl App {
         a.wins.iter().filter_map(|h| self.m.wins.iter().find(|w| w.hwnd == *h).cloned()).collect()
     }
 
-    fn over_bar(&mut self, n: usize, at: (f32, f32)) {
-        let hit = self.hit_at(K::Bar(n), at).map(|h| (h.act.clone(), h.name.clone(), h.r));
+    /// O mouse está na barra, ou na música dentro do mostrador fechado.
+    fn over_bar(&mut self, k: K, at: (f32, f32)) {
+        let (K::Bar(n) | K::Dial(n)) = k else { return };
+        let hit = self.hit_at(k, at).map(|h| (h.act.clone(), h.name.clone(), h.r));
         // os botões do player são parte dele: o painel não fecha ao passar por eles
         let hit = hit.map(|h| match h.0 {
             Act::Music | Act::Media(_) => {
-                let whole = self.s[K::Bar(n).i()].hits.iter().find(|h| h.act == Act::Music).map_or(h.2, |h| h.r);
+                let whole = self.s[k.i()].hits.iter().find(|h| h.act == Act::Music).map_or(h.2, |h| h.r);
                 (Act::Music, String::new(), whole)
             }
             _ => h,
         });
+        // no mostrador só a música tem prévia, e o lugar dela conta a partir da beirada da tela
+        let dx = if k == K::Dial(n) { (self.mons[n].size().0 - DIAL_W) / 2.0 } else { 0.0 };
+        let hit = hit.filter(|h| k == K::Bar(n) || h.0 == Act::Music);
+        let (hit, at) = (hit.map(|h| (h.0, h.1, R { x: h.2.x + dx, ..h.2 })), (at.0 + dx, at.1));
         if self.pin() == Some(K::Peek) {
             return; // preso por um clique: passar o mouse por outro item não o troca
         }
@@ -1567,13 +1573,19 @@ impl App {
     fn beats(&self) -> bool {
         let on = self.motion
             && self.m.media.as_ref().is_some_and(|m| m.playing || self.m.beat != [0.0; 3])
-            && (0..self.mons.len()).any(|n| self.has_player(n));
+            && (0..self.mons.len()).any(|n| self.has_player(n) || self.has_song(n));
         services::LISTEN.store(on, Relaxed);
         on
     }
 
     fn has_player(&self, n: usize) -> bool {
         self.shown(K::Bar(n)) && !self.mons[n].hidden && ui::player::room(&self.m, self.mons[n].size().0).is_some()
+    }
+
+    /// A música está na pílula da hora deste monitor, e ela está fechada e à vista?
+    fn has_song(&self, n: usize) -> bool {
+        let m = &self.mons[n];
+        self.shown(K::Dial(n)) && !m.hidden && m.open == 0.0 && ui::player::center(&self.m, m.size().0)
     }
 
     /// Um passo das barras: 30 por segundo bastam e poupam a placa de vídeo.
@@ -1584,7 +1596,7 @@ impl App {
         let to = height(v, &mut self.loud);
         let old = self.m.beat;
         let ease = |x: f32, to: f32| {
-            let x = x + (to - x) * if to > x { 0.70 } else { 0.38 };
+            let x = x + (to - x) * if to > x { 0.48 } else { 0.22 };
             if (x - to).abs() < 0.01 { to } else { x }
         };
         self.m.beat = [ease(old[0], to), ease(old[1], old[0]), ease(old[2], old[1])];
@@ -1595,6 +1607,9 @@ impl App {
             for n in 0..self.mons.len() {
                 if self.has_player(n) {
                     self.s[K::Bar(n).i()].flow = true; // só redesenha: nada mudou de tamanho
+                }
+                if self.has_song(n) {
+                    self.s[K::Dial(n).i()].flow = true;
                 }
             }
         }
@@ -1824,7 +1839,7 @@ impl App {
                     (self.mons[n].hover, self.mons[n].away) = (None, Some(Instant::now()));
                     unsafe { SetTimer(Some(self.s[0].hwnd), 2, 310, None) };
                 }
-                if let K::Bar(_) | K::Peek = k {
+                if let K::Bar(_) | K::Dial(_) | K::Peek = k {
                     self.over_away.get_or_insert_with(Instant::now);
                     self.wake(230);
                 }
@@ -1975,7 +1990,8 @@ impl App {
             K::Dial(n) if self.mons[n].to == 0.0 => {
                 let free = !self.mons[n].stale && !FLOATS.iter().any(|k| *k != K::Peek && self.shown(*k));
                 // nos botões da música o mostrador fica fechado: abrir os tiraria de baixo do mouse
-                let music = |a: &Act| matches!(a, Act::Media(_) | Act::MusicMute);
+                // na música quem desce é o player, e não o calendário
+                let music = |a: &Act| matches!(a, Act::Media(_) | Act::Music);
                 let inside = free && self.hit_at(k, at).is_some_and(|h| !music(&h.act));
                 if !inside {
                     self.mons[n].hover = None;
@@ -1985,9 +2001,10 @@ impl App {
                     unsafe { SetTimer(Some(self.s[0].hwnd), 2, 410, None) };
                 }
                 self.mons[n].away = None;
+                self.over_bar(k, at);
             }
             K::Dial(n) => self.mons[n].away = None,
-            K::Bar(n) => self.over_bar(n, at),
+            K::Bar(_) => self.over_bar(k, at),
             K::Peek => self.over_away = None,
             // parado onde a lista abriu, o mouse não escolhe nada: quem digita manda
             K::Search if !self.mouse_leads(at, 14.0) => self.s[k.i()].mouse = None,
@@ -2998,9 +3015,9 @@ impl App {
                 if !self.shown(K::Peek) {
                     let rc = self.s[k.i()].hits.iter().find(|h| h.act == Act::Music).map(|h| h.r).unwrap_or_default();
                     let at = (rc.x + 12.0, rc.y + 12.0);
-                    if let K::Bar(n) = k {
+                    if let K::Bar(_) | K::Dial(_) = k {
                         self.over = None;
-                        self.over_bar(n, at);
+                        self.over_bar(k, at);
                         self.over_away = None;
                         if let Some(o) = &mut self.over {
                             o.due = None;
@@ -3453,6 +3470,7 @@ impl App {
             Set::Names => c.nomes_no_centro ^= true,
             Set::AltTab => c.alt_tab ^= true,
             Set::Music => c.musica_na_barra ^= true,
+            Set::Middle => c.musica_no_centro ^= true,
             Set::Web => {
                 c.navegador_no_player ^= true;
                 self.svc.config(&self.m);
@@ -4615,8 +4633,8 @@ impl App {
 /// Altura das barrinhas para um nível de som, medida contra o mais alto de há pouco. Música quase
 /// sem variação fica alta e calma: ampliar o tremor dela parecia reação a outro som.
 fn height(v: f32, (lo, hi): &mut (f32, f32)) -> f32 {
-    *lo = if v < *lo { v } else { *lo + (v - *lo) * 0.02 };
-    *hi = if v > *hi { v } else { *hi + (v - *hi) * 0.02 };
+    *lo = if v < *lo { v } else { *lo + (v - *lo) * 0.012 };
+    *hi = if v > *hi { v } else { *hi + (v - *hi) * 0.012 };
     let span = (*hi - *lo).max(*hi * 0.4).max(0.02);
     if v < 0.002 { 0.0 } else { (1.0 - (*hi - v) / span).clamp(0.08, 1.0) }
 }
@@ -5311,6 +5329,7 @@ pub fn selftest(a: &mut App) -> Vec<String> {
     run(a, 700);
     check(a.mons[2].open == 1.0 && a.mons[0].open == 0.0, "cada mostrador abre sozinho");
     // ---- música com dois mostradores abertos: só no monitor estreito o player vai para dentro
+    a.m.cfg.musica_no_centro = false;
     a.news(Msg::Media(Some(Media {
         web: false,
         title: "Uma".into(),
@@ -5362,12 +5381,6 @@ pub fn selftest(a: &mut App) -> Vec<String> {
     run(a, 500);
     check(a.mons.len() == real && a.shown(K::Bar(real - 1)), "monitores de verdade de volta");
 
-    let cpu = || unsafe {
-        let (mut c, mut x, mut k, mut u) = Default::default();
-        let me = windows::Win32::System::Threading::GetCurrentProcess();
-        let _ = windows::Win32::System::Threading::GetProcessTimes(me, &mut c, &mut x, &mut k, &mut u);
-        (k.dwLowDateTime as u64 + u.dwLowDateTime as u64) as f64 / 1e7
-    };
     let before = cpu();
     let end = Instant::now() + Duration::from_secs(6);
     let mut busy: HashMap<String, usize> = HashMap::new();
@@ -5720,7 +5733,7 @@ fn usability(a: &mut App, check: &mut dyn FnMut(bool, &str)) {
     let rapido = Act::Panel(Panel::Rapido);
     let (x, y) = spot(a, BAR, &rapido);
     a.over = None; // o mouse chega de fora
-    a.over_bar(0, (x, y));
+    a.over_bar(BAR, (x, y));
     run(a, 700);
     check(a.shown(K::Peek), "parar o mouse mostra o nome embaixo do item");
     a.act(BAR, rapido.clone());
@@ -5728,7 +5741,7 @@ fn usability(a: &mut App, check: &mut dyn FnMut(bool, &str)) {
     a.dismiss();
     a.over = None;
     a.act(K::Panel, Act::Toggle(Set::Names));
-    a.over_bar(0, (x, y));
+    a.over_bar(BAR, (x, y));
     run(a, 700);
     check(a.m.cfg.nomes_no_centro && !a.shown(K::Peek), "com o nome no centro, nada aparece embaixo");
     a.act(K::Panel, Act::Toggle(Set::Names));
@@ -5749,6 +5762,7 @@ fn usability(a: &mut App, check: &mut dyn FnMut(bool, &str)) {
             cover: None,
         }))
     };
+    a.m.cfg.musica_no_centro = false; // primeiro ao lado dos apps, depois junto da hora
     a.news(faixa("Uma", 10.0));
     run(a, 500);
     check(
@@ -5945,12 +5959,12 @@ fn usability(a: &mut App, check: &mut dyn FnMut(bool, &str)) {
     // clicar antes de a dica abrir, com o mouse ainda andando em cima: uma entrada só
     let rc = a.s[bar.i()].hits.iter().find(|h| h.act == Act::Music).map(|h| h.r).unwrap_or_default();
     a.over = None;
-    a.over_bar(0, (rc.x + 60.0, 12.0));
+    a.over_bar(BAR, (rc.x + 60.0, 12.0));
     run(a, 60);
     a.act(bar, Act::Music);
     let (mut last, mut again) = (0.0, false);
     for i in 0..60 {
-        a.over_bar(0, (rc.x + 60.0 + i as f32 * 0.5, 12.0));
+        a.over_bar(BAR, (rc.x + 60.0 + i as f32 * 0.5, 12.0));
         a.turn(Duration::from_millis(16));
         let now = a.s[K::Peek.i()].enter;
         again |= now < last;
@@ -5963,10 +5977,10 @@ fn usability(a: &mut App, check: &mut dyn FnMut(bool, &str)) {
         a.s[bar.i()].hits.iter().find(|h| h.name == name).map(|h| (h.r.x + h.r.w / 2.0, h.r.y + 10.0))
     };
     if let (Some(x), Some(y)) = (meio(a, "Processador"), meio(a, "Memória")) {
-        a.over_bar(0, x);
+        a.over_bar(BAR, x);
         run(a, 700);
         check(a.shown(K::Peek) && a.m.peek.name == "Processador", "a dica aparece");
-        a.over_bar(0, y);
+        a.over_bar(BAR, y);
         check(a.m.peek.name == "Memória", "a dica acompanha o mouse até o vizinho");
         run(a, 250);
         let again = (0..30).any(|_| {
@@ -6070,6 +6084,61 @@ fn usability(a: &mut App, check: &mut dyn FnMut(bool, &str)) {
     run(a, 400);
     check(has(a, DIAL, &Act::Media(MediaCmd::Next)), "o mostrador ganha os botões da música");
     a.m.cfg.musica_na_barra = was;
+    // ---- a música junto da hora: nela desce o player, na hora desce o calendário
+    a.m.cfg.musica_no_centro = true;
+    a.dirty(BAR);
+    a.dirty(DIAL);
+    run(a, 600);
+    let find = |a: &App, x: &Act| a.s[DIAL.i()].hits.iter().find(|h| h.act == *x).map(|h| h.r).unwrap_or_default();
+    check(!has(a, BAR, &Act::Music) && find(a, &Act::Music).w > 100.0, "a música vai para a pílula da hora");
+    let (song, pill) = (find(a, &Act::Music), find(a, &Act::Panel(Panel::Agenda)));
+    check(pill.right() - song.right() > 40.0, "e a hora continua ao lado dela");
+    // verso de uma nota só: com o mouse em cima os botões cabem dentro da pílula
+    let (words, l) = (std::mem::take(&mut a.m.lyrics), vec![(0.0, String::new())]);
+    a.m.lyrics = l;
+    a.dirty(DIAL);
+    run(a, 700);
+    check(!has(a, DIAL, &Act::Media(MediaCmd::Prev)), "com letra, os botões saem para o verso caber");
+    a.s[DIAL.i()].mouse = Some((DIAL_W / 2.0, 12.0));
+    a.dirty(DIAL);
+    run(a, 700);
+    let (first, pill) = (find(a, &Act::Media(MediaCmd::Prev)), find(a, &Act::Music));
+    check(first.w > 0.0 && first.x >= pill.x + 30.0, "e voltam com o mouse, sem sair da pílula");
+    a.s[DIAL.i()].mouse = None;
+    a.m.lyrics = words;
+    a.dirty(DIAL);
+    run(a, 700);
+    let song = find(a, &Act::Music);
+    a.over = None; // o mouse chega de fora
+    a.mouse_move(DIAL, (song.x + 20.0, 12.0));
+    run(a, 700);
+    check(a.shown(K::Peek) && a.m.peek.music && a.dial() == 0.0, "parar na música desce o player, não o calendário");
+    let mid = a.s[K::Peek.i()].to;
+    check((mid.x + mid.w / 2.0 - a.screen().0 / 2.0).abs() < 120.0, "embaixo da pílula");
+    a.on(hwnd(a, DIAL), WM_MOUSELEAVE, 0, 0);
+    run(a, 700);
+    check(!a.shown(K::Peek), "e ele some quando o mouse sai");
+    a.act(DIAL, Act::Music);
+    check(a.pin() == Some(K::Peek), "clicar na música prende o player");
+    a.act(DIAL, Act::Music);
+    run(a, 400);
+    a.act(DIAL, Act::Panel(Panel::Agenda));
+    run(a, 800);
+    check(a.dial() > 0.9 && !a.shown(K::Peek), "clicar na hora abre o calendário");
+    a.set_dial(0, false);
+    run(a, 1200);
+    // os pixels andam liso sem pesar: 3 segundos de som inventado
+    let (t0, c0, mut n) = (Instant::now(), cpu(), 0);
+    while t0.elapsed() < Duration::from_secs(3) {
+        let v = (t0.elapsed().as_secs_f32() * 7.0).sin().abs() * 0.6;
+        services::LEVEL.store(v.to_bits(), Relaxed);
+        let was = a.beat_seen;
+        a.turn(Duration::from_millis(40));
+        n += usize::from(a.beat_seen != was && a.has_song(0));
+    }
+    let used = (cpu() - c0) / t0.elapsed().as_secs_f64() * 100.0;
+    println!("       música na pílula: {used:.1}% de um núcleo, {n} quadros em 3 s");
+    check((45..130).contains(&n) && used < 20.0, "os pixels da música andam liso e custam pouco");
     a.news(Msg::Media(None));
     run(a, 200);
 
@@ -6270,4 +6339,12 @@ mod tests {
         let site = [win(5, "Chrome._crx_abc", "C:\\chrome.exe")];
         assert_eq!(group(&pins, &site, &[], 0).len(), 2);
     }
+}
+
+/// Segundos de processador que o Rovy já gastou.
+fn cpu() -> f64 {
+    use windows::Win32::System::Threading::{GetCurrentProcess, GetProcessTimes};
+    let (mut c, mut x, mut k, mut u) = Default::default();
+    let _ = unsafe { GetProcessTimes(GetCurrentProcess(), &mut c, &mut x, &mut k, &mut u) };
+    (k.dwLowDateTime as u64 + u.dwLowDateTime as u64) as f64 / 1e7
 }

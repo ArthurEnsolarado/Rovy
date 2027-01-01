@@ -249,7 +249,8 @@ fn musica(ui: &mut Ui, m: &Model) -> f32 {
     };
     go(ui, y, "Spotify", sub, name, Act::Panel(Panel::Spotify), !on);
     let rows = [
-        (c.musica_na_barra, Set::Music, tr("Player na barra"), tr("Entre os apps e o centro, quando há música")),
+        (c.musica_na_barra, Set::Music, tr("Player na barra"), tr("Quando há música")),
+        (c.musica_no_centro, Set::Middle, tr("Player junto da hora"), tr("Desligado, fica ao lado dos apps")),
         (
             c.navegador_no_player,
             Set::Web,

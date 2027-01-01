@@ -20,8 +20,8 @@ struct Face {
     alert: bool,
     /// Um relógio de ponteiros no lugar do ícone.
     clock: bool,
-    /// Sem lugar na barra para o player, os botões dele vêm para cá.
-    keys: bool,
+    /// A música mora aqui: capa, nome ou verso, o som em pixels e a hora.
+    song: bool,
     /// Verso de música: a pílula acompanha o tamanho dele sem quicar e nada pula.
     verse: bool,
 }
@@ -163,8 +163,9 @@ fn face(m: &Model, hint: Option<&str>, player: bool) -> Face {
             ..Default::default()
         };
     }
-    let stays = !player && m.cfg.musica_na_barra; // pausada, continua à mão
-    if let Some(md) = m.media.as_ref().filter(|x| x.playing || stays) {
+    // pausada, continua à mão
+    if let Some(md) = m.media.as_ref().filter(|x| x.playing || m.cfg.musica_na_barra && !player) {
+        let verse = m.lyric_at().is_some() && md.playing;
         let lyric = m.lyric().filter(|_| md.playing);
         if player {
             // a música já está na barra: aqui, só o verso ou a hora
@@ -176,10 +177,11 @@ fn face(m: &Model, hint: Option<&str>, player: bool) -> Face {
         return Face {
             icon: md.cover.is_none().then_some('\u{E8D6}'),
             cover: md.cover.clone(),
-            a: lyric.unwrap_or(&md.title).into(),
-            b: if lyric.is_some() { String::new() } else { md.artist.clone() },
+            a: if verse { lyric.unwrap_or("♪") } else { &md.title }.into(),
+            b: if verse { String::new() } else { md.artist.clone() },
             num: time,
-            keys: true,
+            song: true,
+            verse,
             ..Default::default()
         };
     }
@@ -214,12 +216,15 @@ pub fn draw(ui: &mut Ui, m: &Model, hint: Option<&str>, open: f32, w: f32, open_
     let gap = |w: f32| if w > 0.0 { w + 10.0 } else { 0.0 };
     let rw = f.ruler.map(|x| x.1 as f32 * 4.0).unwrap_or(0.0);
     let nw = ui.g.width(&f.num, NUM);
-    // anterior, tocar, próxima e, se o programa deixa, o som
-    let kw = if f.keys { 84.0 + if m.music_vol.is_some() { 28.0 } else { 0.0 } } else { 0.0 };
-    let room = DIAL_W - 20.0 - 32.0 - lead - gap(rw) - gap(nw) - gap(kw);
+    // anterior, tocar e próxima; com letra, o verso fica com o lugar e eles só vêm com o mouse
+    let kw = if f.song && !f.verse { KEYS } else { 0.0 };
+    let ew = if f.song { super::player::PX_W } else { 0.0 };
+    let room = DIAL_W - 20.0 - 32.0 - lead - gap(rw) - gap(nw) - gap(kw) - gap(ew);
     let aw = ui.g.width(&f.a, A).min(if f.b.is_empty() { room } else { room * 0.62 });
+    // o verso curto guarda o lugar dos botões, que aparecem com o mouse
+    let aw = if f.song && f.verse { aw.max(KEYS) } else { aw };
     let bw = ui.g.width(&f.b, B).min((room - gap(aw)).max(0.0));
-    let want = (32.0 + lead + gap(aw) + gap(bw) + gap(kw) + gap(rw) + gap(nw) - 10.0).max(120.0);
+    let want = (32.0 + lead + gap(aw) + gap(bw) + gap(kw) + gap(ew) + gap(rw) + gap(nw) - 10.0).max(120.0);
 
     let e = open;
     let lerp = |a: f32, b: f32| a + (b - a) * e;
@@ -234,7 +239,9 @@ pub fn draw(ui: &mut Ui, m: &Model, hint: Option<&str>, open: f32, w: f32, open_
         let p = ui.p;
         // cada assunto novo (música, aviso, dica) sobe para o lugar
         let new = ui.ease(id((&f.a, &f.b, f.icon)), 0.0, 1.0, if f.verse { 18.0 } else { 13.0 });
-        if f.verse {
+        if let Some(md) = m.media.as_ref().filter(|_| f.song) {
+            song(ui, m, md, &f, (x, sw, nw, aw, bw), new, 1.0 - e * 2.0);
+        } else if f.verse {
             // preso às bordas da pílula: a hora desliza com ela, e o verso é revelado
             let end = x + sw - 16.0 - nw;
             g.fade(1.0 - e * 2.0, || {
@@ -245,7 +252,7 @@ pub fn draw(ui: &mut Ui, m: &Model, hint: Option<&str>, open: f32, w: f32, open_
             });
         }
         g.clip(r(x, 0.0, sw, PLATE_H), || {
-            if f.verse {
+            if f.verse || f.song {
                 return;
             }
             g.fade((1.0 - e * 2.0) * new, || {
@@ -263,7 +270,7 @@ pub fn draw(ui: &mut Ui, m: &Model, hint: Option<&str>, open: f32, w: f32, open_
                     g.text(&f.a, row(cx, aw + 1.0), A, p.text, Al::L);
                     cx += gap(aw);
                     g.text(&f.b, row(cx, bw + 1.0), B, p.muted, Al::L);
-                    cx += gap(bw) + gap(kw);
+                    cx += gap(bw);
                     if let Some((v, n)) = f.ruler {
                         ui.ruler(r(cx, 11.0, rw - 4.0, 12.0), v, n, p.accent);
                         cx += gap(rw);
@@ -272,27 +279,6 @@ pub fn draw(ui: &mut Ui, m: &Model, hint: Option<&str>, open: f32, w: f32, open_
                 })
             });
         });
-        if let Some(md) = m.media.as_ref().filter(|_| f.keys) {
-            let x = (DIAL_W - want) / 2.0 + 16.0 + lead + gap(aw) + gap(bw);
-            let (gl, name) = super::player::play_glyph(md);
-            let mut all = vec![
-                ('\u{E892}', Act::Media(MediaCmd::Prev), tr("Anterior")),
-                (gl, Act::Media(MediaCmd::Toggle), name),
-                ('\u{E893}', Act::Media(MediaCmd::Next), tr("Próxima")),
-            ];
-            if let Some((v, mute)) = m.music_vol {
-                let off = mute || v <= 0.0;
-                let name = if off { tr("Voltar o som da música") } else { tr("Silenciar só a música") };
-                all.push((if off { '\u{E74F}' } else { '\u{E995}' }, Act::MusicMute, name));
-            }
-            g.fade(1.0 - e * 2.0, || {
-                g.clip(r((DIAL_W - sw) / 2.0, 0.0, sw, PLATE_H), || {
-                    for (i, (gl, act, name)) in all.into_iter().enumerate() {
-                        ui.ibtn(r(x - 2.0 + i as f32 * 28.0, 3.0, 28.0, 28.0), gl, 12.5, act, name);
-                    }
-                })
-            });
-        }
     }
     let mut h = open_h;
     if e > 0.0 {
@@ -305,6 +291,58 @@ pub fn draw(ui: &mut Ui, m: &Model, hint: Option<&str>, open: f32, w: f32, open_
         }
     }
     Size { closed_w: want, open_h: h }
+}
+
+const KEYS: f32 = 84.0;
+
+/// A pílula com música. Tudo preso às bordas dela: a largura muda e nada pula.
+fn song(
+    ui: &mut Ui,
+    m: &Model,
+    md: &Media,
+    f: &Face,
+    (x, sw, nw, aw, bw): (f32, f32, f32, f32, f32),
+    new: f32,
+    seen: f32,
+) {
+    let (g, p) = (ui.g, ui.p);
+    let end = x + sw - 16.0 - nw;
+    let px = end - 12.0 - super::player::PX_W;
+    // da capa aos pixels é a música; o resto é a hora
+    let mine = r(x, 0.0, (end - 6.0 - x).max(0.0), PLATE_H);
+    let hot = ui.hit(mine, Act::Music, tr("Música"));
+    let heat = ui.heat(r(-9.0, 0.0, 1.0, 1.0), hot);
+    let keys = if f.verse { heat } else { 1.0 };
+    let (tx, stop) = (x + 44.0, px - 10.0 - (KEYS + 6.0) * keys);
+    g.fade(seen, || {
+        match &f.cover {
+            Some(c) => g.image(c, r(x + 12.0, 5.0, 24.0, 24.0), 5.0),
+            None => _ = g.icon('\u{E8D6}', r(x + 13.0, 0.0, 22.0, PLATE_H), 16.0, p.accent),
+        }
+        g.clip(r(tx, 0.0, (stop - tx).max(0.0), PLATE_H), || {
+            g.fade(new, || {
+                g.shift(0.0, if f.verse { 0.0 } else { (1.0 - new) * 9.0 }, || {
+                    g.text(&f.a, r(tx, 0.0, aw + 1.0, PLATE_H), A, p.text, Al::L);
+                    g.text(&f.b, r(tx + aw + 10.0, 0.0, bw + 1.0, PLATE_H), B, p.muted, Al::L);
+                })
+            })
+        });
+        super::player::pixels(ui, m, px, PLATE_H / 2.0);
+        g.text(&f.num, r(end, 0.0, nw + 2.0, PLATE_H), NUM, p.text, Al::L);
+    });
+    if keys > 0.02 {
+        let (gl, name) = super::player::play_glyph(md);
+        let all = [
+            ('\u{E892}', MediaCmd::Prev, tr("Anterior")),
+            (gl, MediaCmd::Toggle, name),
+            ('\u{E893}', MediaCmd::Next, tr("Próxima")),
+        ];
+        g.fade(seen * keys, || {
+            for (i, (gl, cmd, name)) in all.into_iter().enumerate() {
+                ui.ibtn(r(stop + 6.0 + i as f32 * 28.0, 3.0, 28.0, 28.0), gl, 12.5, Act::Media(cmd), name);
+            }
+        });
+    }
 }
 
 const PAD: f32 = 22.0;
@@ -345,8 +383,9 @@ fn opened(ui: &mut Ui, m: &Model) -> f32 {
     ui.ibtn(r(PAD + W - 28.0, y - 3.0, 30.0, 30.0), '\u{E76C}', 12.0, Act::Month(1), tr("Próximo mês"));
     y = super::panels::grid(ui, m, PAD, y + 32.0, W, 30.0) + 10.0;
 
-    // com o player na barra, repeti-lo aqui só ocupava o lugar do calendário
-    let away = super::player::room(m, ui.screen.0).is_none();
+    // com o player na barra ou na própria pílula, repeti-lo aqui só ocupava o lugar do calendário
+    let away = super::player::room(m, ui.screen.0).is_none()
+        && !(m.cfg.musica_no_centro && super::player::center(m, ui.screen.0));
     if let Some(md) = m.media.as_ref().filter(|_| away) {
         rule(&mut y);
         let c = r(PAD, y, 64.0, 64.0);

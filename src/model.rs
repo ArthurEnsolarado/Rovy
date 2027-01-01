@@ -74,6 +74,8 @@ pub struct Config {
     /// O nome do que está sob o mouse aparece no mostrador, em vez de embaixo do item.
     pub nomes_no_centro: bool,
     pub musica_na_barra: bool,
+    /// O player mora na pílula da hora; falso o põe ao lado dos apps.
+    pub musica_no_centro: bool,
     /// Vídeos e músicas de abas do navegador também entram no player.
     pub navegador_no_player: bool,
     pub alt_tab: bool,
@@ -123,6 +125,7 @@ impl Default for Config {
             tecla_win: true,
             nomes_no_centro: false,
             musica_na_barra: true,
+            musica_no_centro: true,
             navegador_no_player: false,
             alt_tab: true,
             letras_de_musica: false,

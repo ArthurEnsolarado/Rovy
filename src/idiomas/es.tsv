@@ -234,7 +234,6 @@ Desligado, fica só no principal	Apagado, solo en el principal
 Nome no centro	Nombre en el centro
 Ao passar o mouse, em vez de embaixo do item	Al pasar el mouse, en vez de debajo del ítem
 Player na barra	Reproductor en la barra
-Entre os apps e o centro, quando há música	Entre las apps y el centro, cuando hay música
 Navegador no player	Navegador en el reproductor
 YouTube e outras abas, além dos apps de música	YouTube y otras pestañas, no solo apps de música
 Abrir junto com o Windows	Iniciar con Windows
@@ -656,3 +655,6 @@ baixando	bajando
 enviando	subiendo
 Pico de {}/s	Pico de {}/s
 Configurações de rede	Configuración de red
+Quando há música	Cuando hay música
+Player junto da hora	Reproductor junto a la hora
+Desligado, fica ao lado dos apps	Desactivado, queda junto a las apps

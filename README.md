@@ -36,7 +36,7 @@ cargo build --release
 - **Win**: search. Opens apps, files, windows and Settings pages, and understands
   `18% of 240`, `timer 10 min`, `focus 25`, `todo medicine 10pm`, `event dentist fri 2:30pm`, `shutdown`.
 - **Many monitors**: each one has its own bar and dial, at its own scale. Search and Alt+Tab open where the mouse is.
-- **Player**: cover, title and controls between the apps and the center. Rest the mouse on it for the whole player. The
+- **Player**: cover, title or lyrics, and controls next to the clock. Rest the mouse on it for the whole player. The
   wheel changes only the music volume. Lyrics are optional and come from LRCLIB.
 - **Spotify**: connect your account to search, play your playlists, like songs and play without the Spotify app open.
   See below.

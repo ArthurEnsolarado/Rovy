@@ -313,10 +313,13 @@ pub fn render(dir: &str) -> Result<()> {
         let name = |n: &str| format!("{dir}\\{look:?}-{n}.png").to_lowercase();
         shot(&g, &m, &bg, 0.0, vec![], &name("1-barra"))?;
         shot(&g, &m, &bg, 1.0, vec![], &name("2-mostrador"))?;
-        // sem lugar para o player na barra, o mostrador fechado fica com os botões
-        m.cfg.musica_na_barra = false;
-        shot(&g, &m, &bg, 0.0, vec![], &name("2-mostrador-botoes"))?;
-        m.cfg.musica_na_barra = true;
+        // sem letra, com o nome da música; e com o player ao lado dos apps
+        let words = std::mem::take(&mut m.lyrics);
+        shot(&g, &m, &bg, 0.0, vec![], &name("2-mostrador-musica"))?;
+        m.lyrics = words;
+        m.cfg.musica_no_centro = false;
+        shot(&g, &m, &bg, 0.0, vec![], &name("2-player-na-barra"))?;
+        m.cfg.musica_no_centro = true;
 
         let height = |m: &Model| {
             let mut h = 0.0;
@@ -396,6 +399,7 @@ pub fn render(dir: &str) -> Result<()> {
         let (h, tools_h) = (height(&x), height(&tools));
         // o player aberto: com letra, procurando, e com a letra desligada
         let mut com = model(look, &bg);
+        com.cfg.musica_no_centro = false;
         com.peek.music = true;
         let com = &com;
         let mut sem = model(look, &bg);
