@@ -185,7 +185,7 @@ fn hostile(z: &mut Rnd) -> Msg {
             [None, Some(Img::new(1, 1, vec![255; 4]))][z.n(2)].clone(),
         ),
         _ => {
-            let v = (0..z.n(90)).map(|_| papel::Wall { id: z.s(), about: z.s(), ..papel::art(Default::default()) });
+            let v = (0..z.n(90)).map(|_| papel::Wall { id: z.s(), about: z.s(), ..Default::default() });
             Msg::Walls(u64::MAX, Ok((v.collect(), true)))
         }
     }
@@ -316,7 +316,7 @@ pub fn run(a: &mut App) -> Vec<String> {
     let mut z = Rnd(0xC0FFEE);
     let png = {
         let p = home().join("x.png").to_string_lossy().into_owned();
-        let _ = save_png(&p, 64, 36, &crate::art::paint(Default::default(), 64, 36));
+        let _ = save_png(&p, 64, 36, &[90; 64 * 36 * 4]);
         std::fs::read(&p).unwrap_or_default()
     };
     let ok = hold(|| {

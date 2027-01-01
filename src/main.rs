@@ -7,10 +7,10 @@
 //! rovy --ataque           ataca a própria interface, também sem aparecer
 #![windows_subsystem = "windows"]
 
+mod acervos;
 mod acha;
 mod alvo;
 mod app;
-mod art;
 mod caixa;
 mod cidades;
 mod demo;

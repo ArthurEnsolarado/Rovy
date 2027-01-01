@@ -114,7 +114,10 @@ pub enum Act {
     ConfigFile,
     Open(&'static str),
     Theme(Look),
-    Wall,
+    /// Cor do vidro, pela lista de `VIDROS`.
+    Vidro(Option<usize>),
+    /// Assunto dos papéis baixados.
+    Pasta(Option<String>),
     WallBack,
     Cat(crate::papel::Cat),
     WallUse(usize),
@@ -375,14 +378,7 @@ impl<'a> Ui<'a> {
         let shine = (h * 0.5).min(46.0) / h.max(1.0);
         match self.skin.look {
             Look::Aero => {
-                match self.blur {
-                    Some(b) => {
-                        let whole = r(-self.at.0, -self.at.1, self.screen.0, self.screen.1);
-                        g.window(b, whole, rc, rad);
-                        g.rect(rc, rad, a(p.bg, self.skin.glass));
-                    }
-                    None => g.rect(rc, rad, p.bg),
-                }
+                self.pane(rc, rad);
                 let stops = [
                     (0.0, a(WHITE, 0.26)),
                     (shine, a(WHITE, 0.08)),
@@ -430,7 +426,54 @@ impl<'a> Ui<'a> {
                 });
                 g.stroke(rc, rad, hex("1D4FBE"), 1.5);
             }
-            Look::Claro => {
+            Look::Sombra => {
+                self.pane(rc, rad);
+                // só um fio de luz em cima: o vidro escuro quase não brilha
+                let stops = [(0.0, a(WHITE, 0.09)), (shine, a(WHITE, 0.02)), (1.0, a(BLACK, 0.18))];
+                g.grad(rc, rad, top, rc.bottom(), &stops);
+                g.stroke(rc, rad, a(BLACK, 0.80), 1.0);
+                g.stroke(rc.inset(1.0), rad - 1.0, a(WHITE, 0.13), 1.0);
+            }
+            Look::Liquido => {
+                // a borda é uma lente: mostra o papel ampliado, e o miolo mostra como é
+                if let (Some(b), true) = (self.blur, h > 24.0) {
+                    let (cx, cy, k) = (rc.x + rc.w / 2.0, rc.y + rc.h / 2.0, 0.72);
+                    let (x, y) = (-self.at.0 - cx, -self.at.1 - cy);
+                    g.window(b, r(cx + x * k, cy + y * k, self.screen.0 * k, self.screen.1 * k), rc, rad);
+                    g.rect(rc, rad, a(p.bg, self.skin.glass * 0.75));
+                }
+                self.pane(rc.inset(3.5), rad - 2.0);
+                let stops = [(0.0, a(WHITE, 0.42)), (shine * 0.6, a(WHITE, 0.10)), (1.0, a(WHITE, 0.16))];
+                g.grad(rc, rad, top, rc.bottom(), &stops);
+                g.stroke(rc, rad, a(BLACK, 0.16), 1.0);
+                // a luz vem de cima e sai fraca por baixo
+                g.stroke(rc.inset(1.0), rad - 1.0, a(WHITE, 0.45), 1.2);
+                g.clip(r(rc.x, rc.y, rc.w, (h * 0.5).min(40.0) + top - rc.y), || {
+                    g.stroke(rc.inset(1.0), rad - 1.0, a(WHITE, 0.85), 1.2)
+                });
+            }
+            Look::Classico => {
+                g.rect(rc, 0.0, p.bg);
+                self.bevel(rc, true);
+                if !hang && h > 120.0 {
+                    let bar = r(rc.x + 3.0, rc.y + 3.0, rc.w - 6.0, 5.0);
+                    g.rect(bar, 0.0, p.accent);
+                }
+            }
+            Look::Neon => {
+                let stops = [(0.0, hex("23104A")), (1.0, p.bg)];
+                g.grad(rc, rad, top, rc.bottom(), &stops);
+                g.stroke(rc.inset(1.0), rad, a(hex("FF4FB8"), 0.22), 3.0);
+                g.stroke(rc, rad, hex("D64BC0"), 1.0);
+            }
+            Look::Papel => {
+                g.rect(rc, rad, p.bg);
+                g.stroke(rc, rad, p.text.mix(p.bg, 0.25), 1.0);
+                if !hang {
+                    g.stroke(rc.inset(3.0), rad, p.line, 1.0);
+                }
+            }
+            Look::Claro | Look::Sakura => {
                 g.rect(rc, rad, p.bg);
                 g.stroke(rc, rad, p.line, 1.0);
             }
@@ -438,7 +481,7 @@ impl<'a> Ui<'a> {
                 g.rect(rc, rad, p.bg);
                 g.stroke(rc, rad, p.line, 1.0);
             }
-            Look::Escuro | Look::Instrumento => {
+            Look::Escuro | Look::Instrumento | Look::Preto | Look::Nordico | Look::Cafe => {
                 g.rect(rc, rad, p.bg);
                 if !hang {
                     g.stroke(rc, rad, p.line, 1.0);
@@ -447,9 +490,43 @@ impl<'a> Ui<'a> {
         }
     }
 
+    /// O papel de parede desfocado com a tinta do tema por cima.
+    fn pane(&self, rc: R, rad: f32) {
+        match self.blur {
+            Some(b) => {
+                let whole = r(-self.at.0, -self.at.1, self.screen.0, self.screen.1);
+                self.g.window(b, whole, rc, rad);
+                self.g.rect(rc, rad, a(self.p.bg, self.skin.glass));
+            }
+            None => self.g.rect(rc, rad, self.p.bg),
+        }
+    }
+
+    /// Relevo de dois tons: luz em cima e à esquerda, sombra embaixo e à direita.
+    fn bevel(&self, rc: R, out: bool) {
+        let (hi, lo) = if out { (WHITE, hex("6A6A6A")) } else { (hex("6A6A6A"), WHITE) };
+        let g = self.g;
+        g.rect(R { h: 1.0, ..rc }, 0.0, hi);
+        g.rect(R { w: 1.0, ..rc }, 0.0, hi);
+        g.rect(r(rc.x, rc.bottom() - 1.0, rc.w, 1.0), 0.0, lo);
+        g.rect(r(rc.right() - 1.0, rc.y, 1.0, rc.h), 0.0, lo);
+    }
+
     /// Botão com o acabamento do tema.
     pub fn knob(&self, rc: R, rad: f32, c: Col) {
         let g = self.g;
+        match self.skin.look {
+            Look::Classico => {
+                g.rect(rc, 0.0, c);
+                return self.bevel(rc, true);
+            }
+            Look::Liquido => {
+                g.rect(rc, rad, c);
+                g.grad(rc, rad, rc.y, rc.bottom(), &[(0.0, a(WHITE, 0.30)), (0.5, a(WHITE, 0.0))]);
+                return g.stroke(rc, rad, a(WHITE, 0.55), 1.0);
+            }
+            _ => {}
+        }
         g.rect(rc, rad, c);
         if self.skin.look.glossy() {
             let stops = [(0.0, a(WHITE, 0.42)), (0.49, a(WHITE, 0.12)), (0.5, a(WHITE, 0.0)), (1.0, a(WHITE, 0.16))];
@@ -463,13 +540,23 @@ impl<'a> Ui<'a> {
     fn track(&self, rc: R, frac: f32, c: Col) {
         let (g, p) = (self.g, self.p);
         let look = self.skin.look;
-        let h = if matches!(look, Look::Escuro | Look::Claro) { 4.0 } else { rc.h.clamp(6.0, 9.0) };
+        let flat = !look.glossy() && look != Look::Classico;
+        let h = if flat { 4.0 } else { rc.h.clamp(6.0, 9.0) };
         let t = r(rc.x, rc.y + (rc.h - h) / 2.0, rc.w, h);
         let w = rc.w * frac.clamp(0.0, 1.0);
         let fill = R { w: w.max(if frac > 0.0 { h } else { 0.0 }), ..t };
         let rad = h / 2.0;
         match look {
-            Look::Escuro | Look::Claro => {
+            Look::Classico => {
+                g.rect(t, 0.0, WHITE);
+                let mut x = t.x + 2.0;
+                while x + 5.0 <= t.x + w {
+                    g.rect(r(x, t.y + 2.0, 5.0, h - 4.0), 0.0, c);
+                    x += 7.0;
+                }
+                self.bevel(t, false);
+            }
+            _ if flat => {
                 g.rect(t, rad, p.line);
                 g.rect(fill, rad, c);
             }

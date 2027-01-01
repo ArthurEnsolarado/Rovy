@@ -3048,7 +3048,15 @@ impl App {
                 self.open(u);
             }
             Act::Theme(l) => self.theme(l),
-            Act::Wall => self.use_wall(papel::art(self.m.cfg.tema)),
+            Act::Vidro(c) => {
+                self.m.cfg.cor_do_vidro = c;
+                self.reskin();
+                self.saved();
+            }
+            Act::Pasta(p) => {
+                self.m.walls.pasta = p;
+                self.load_walls(true);
+            }
             Act::WallUse(i) => {
                 if let Some(w) = self.m.walls.items.get(i).cloned() {
                     self.use_wall(w);
@@ -3073,6 +3081,7 @@ impl App {
                 let at = |c| papel::Cat::ALL.iter().position(|x| *x == c);
                 self.slide_in(K::Panel, if at(c) < at(self.m.walls.cat) { -40.0 } else { 40.0 });
                 (self.m.walls.cat, self.m.walls.q, self.m.walls.canal) = (c, String::new(), None);
+                self.m.walls.pasta = None;
                 if !matches!(c, papel::Cat::Vivos | papel::Cat::Baixados) {
                     self.m.walls.last = c;
                 }
@@ -3759,23 +3768,27 @@ impl App {
             w.gen_ += 1;
             w.items.clear();
             w.thumbs.clear();
-            (w.page, w.more, w.error) = (0, false, None);
+            (w.page, w.more, w.error, w.corrigido) = (0, false, None, None);
             (self.scroll, self.scroll_at) = (0.0, 0.0);
         }
         w.page += 1;
         w.loading = self.live;
         papel::LATEST.store(w.gen_, Relaxed);
         if self.live {
-            let _ = self.svc.find.send(Find {
-                cat: w.cat,
-                look: self.m.cfg.tema,
-                q: w.q.clone(),
-                tint: self.m.cfg.papel_nas_cores_do_tema,
-                page: w.page,
-                gen_: w.gen_,
-                vivos: self.m.st.vivos.clone(),
-                canal: w.canal.clone().filter(|_| w.cat == papel::Cat::Vivos && w.q.is_empty()),
-            });
+            let _ =
+                self.svc.find.send(Find {
+                    cat: w.cat,
+                    look: self.m.cfg.tema,
+                    q: w.corrigido.clone().unwrap_or(w.q.clone()),
+                    tint: self.m.cfg.papel_nas_cores_do_tema,
+                    page: w.page,
+                    gen_: w.gen_,
+                    vivos: self.m.st.vivos.clone(),
+                    canal: w.canal.clone().filter(|_| w.cat == papel::Cat::Vivos && w.q.is_empty()),
+                    so: w.pasta.as_ref().filter(|_| w.cat == papel::Cat::Baixados).map(|p| {
+                        w.mine.iter().filter(|k| papel::assunto(&self.m.st.papeis, k) == *p).cloned().collect()
+                    }),
+                });
         }
         self.dirty(K::Panel);
     }
@@ -3792,6 +3805,13 @@ impl App {
         if !self.m.cfg.vivos.is_empty() {
             self.no_vivo();
             self.saved();
+        }
+        // de onde veio: nos baixados, cada um fica com os do seu assunto
+        let at = &self.m.walls;
+        if matches!(w.from, papel::From::Net { .. }) {
+            let what = if at.q.is_empty() { at.cat.name().into() } else { papel::BUSCAS.to_string() };
+            self.m.st.papeis.insert(w.id.clone(), (what, w.about.clone()));
+            self.m.st.save();
         }
         self.m.walls.busy = Some((w.id.clone(), -1.0));
         self.m.walls.sent = self.m.walls.at;
@@ -4210,6 +4230,12 @@ impl App {
                 }
                 w.faces.extend(a.telas.into_iter().filter_map(|(rc, _, i)| Some((rc, i?))));
                 (w.mine, w.bytes) = (a.baixados, a.bytes);
+                return self.dirty(K::Panel);
+            }
+            Msg::Corrigido(g, q) => {
+                if g == self.m.walls.gen_ {
+                    self.m.walls.corrigido = Some(q);
+                }
                 return self.dirty(K::Panel);
             }
             Msg::Canal(g, c) => {
@@ -4663,6 +4689,18 @@ pub fn selftest(a: &mut App) -> Vec<String> {
         a.dismiss();
     }
 
+    a.theme(crate::theme::Look::Aero);
+    a.open_panel(Panel::Temas, 900.0);
+    run(a, 900);
+    let was = a.m.skin.panel.bg;
+    let red = click(a, K::Panel, &Act::Vidro(Some(7)));
+    run(a, 900);
+    check(red && a.m.skin.panel.bg != was && a.m.skin.panel.bg.r > a.m.skin.panel.bg.b, "o vidro muda de cor");
+    let back = click(a, K::Panel, &Act::Vidro(None));
+    run(a, 900);
+    check(back && a.m.skin.panel.bg == was, "e volta a seguir o papel");
+    a.dismiss();
+
     check(click(a, BAR, &Act::Launcher) && a.shown(K::Search), "clique na marca abre a busca");
     write(a, K::Search, "18% de 240");
     run(a, 300);
@@ -4773,12 +4811,19 @@ pub fn selftest(a: &mut App) -> Vec<String> {
     check(cat(a, papel::Cat::Tema) && cat(a, papel::Cat::Espaco), "categorias ficam em Descobrir");
     check(cat(a, papel::Cat::Baixados), "os baixados têm aba própria");
     a.m.walls.items =
-        ["local:a1.jpg", "local:b2.png"].map(|i| papel::Wall { id: i.into(), ..papel::art(a.m.cfg.tema) }).into();
+        ["local:a1.jpg", "local:b2.png"].map(|i| papel::Wall { id: i.into(), ..Default::default() }).into();
     a.m.walls.current = vec!["a1".into()];
     a.dirty(K::Panel);
     run(a, 200);
     let bin = |a: &App, i| a.s[K::Panel.i()].hits.iter().any(|h| h.act == Act::WallDel(i));
     check(!bin(a, 0) && bin(a, 1), "dá para apagar um baixado, menos o que está na tela");
+    a.m.walls.mine = ["nasa-1", "nasa-2", "museu-3"].map(String::from).into();
+    a.dirty(K::Panel);
+    run(a, 200);
+    let some = click(a, K::Panel, &Act::Pasta(Some("Espaço".into())));
+    check(some && a.m.walls.pasta.is_some(), "os baixados se separam por assunto");
+    a.news(Msg::Corrigido(a.m.walls.gen_, "naruto".into()));
+    check(a.m.walls.corrigido.as_deref() == Some("naruto"), "a busca conta que corrigiu a palavra");
     (a.m.walls.items, a.m.walls.current) = (vec![], vec![]);
     check(cat(a, papel::Cat::Espaco), "Descobrir volta à última categoria");
     cat(a, papel::Cat::Tema);

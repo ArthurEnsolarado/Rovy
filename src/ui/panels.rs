@@ -618,9 +618,41 @@ fn config(ui: &mut Ui, m: &Model) -> f32 {
 }
 
 /// Cartões com uma miniatura de verdade de cada tema: clicou, trocou.
+/// As cores do vidro, em duas fileiras; a primeira opção segue o papel de parede.
+fn vidro(ui: &mut Ui, m: &Model, y: f32) -> f32 {
+    let (g, p) = (ui.g, ui.p);
+    let now = m.cfg.cor_do_vidro.and_then(|i| crate::theme::VIDROS.get(i)).map(|v| v.0);
+    let say = now.map_or("Cor do vidro: a do papel".into(), |n| format!("Cor do vidro: {n}"));
+    g.text(&say, r(X, y, W, 22.0), txt(13.0), p.muted, Al::L);
+    let (n, gap) = (9, 6.0);
+    let s = (W - gap * (n - 1) as f32) / n as f32;
+    let all = std::iter::once((None, "a do papel de parede", None))
+        .chain(crate::theme::VIDROS.iter().enumerate().map(|(i, v)| (Some(i), v.0, Col::hex(v.1))));
+    for (k, (pick, name, c)) in all.enumerate() {
+        let rc = r(X + (k % n) as f32 * (s + gap), y + 28.0 + (k / n) as f32 * (28.0 + gap), s, 28.0);
+        let hot = ui.hit(rc, Act::Vidro(pick), format!("Vidro na cor {name}"));
+        let (on, heat) = (m.cfg.cor_do_vidro == pick, ui.heat(rc, hot));
+        match c {
+            Some(c) => g.rect(rc, 6.0, c),
+            None => {
+                g.rect(rc, 6.0, p.up);
+                g.icon('\u{E91B}', rc, 14.0, p.text);
+            }
+        }
+        g.stroke(rc, 6.0, p.line, 1.0);
+        if on || heat > 0.0 {
+            g.fade(if on { 1.0 } else { heat }, || g.stroke(rc.inset(-2.0), 8.0, p.accent, 2.0));
+        }
+    }
+    y + 28.0 + 2.0 * (28.0 + gap) + 10.0
+}
+
 fn temas(ui: &mut Ui, m: &Model) -> f32 {
     let (g, p) = (ui.g, ui.p);
     let mut y = title(ui, "Temas");
+    if m.cfg.tema.glass() {
+        y = vidro(ui, m, y);
+    }
     let (cw, ch) = ((W - 12.0) / 2.0, 92.0);
     for (i, look) in Look::ALL.into_iter().enumerate() {
         let (x, cy) = (X + (i % 2) as f32 * (cw + 12.0), y + (i / 2) as f32 * (ch + 32.0));
@@ -672,8 +704,6 @@ fn temas(ui: &mut Ui, m: &Model) -> f32 {
     y += Look::ALL.len().div_ceil(2) as f32 * (ch + 32.0) + 4.0;
     ui.button(r(X, y, W, 36.0), "Escolher papel de parede", Act::Panel(Panel::Papeis), true);
     y += 44.0;
-    ui.button(r(X, y, W, 34.0), "Usar o papel deste tema", Act::Wall, false);
-    y += 42.0;
     if !m.cfg.papel_original.is_empty() {
         ui.button(r(X, y, W, 34.0), "Voltar ao meu papel de parede", Act::WallBack, false);
         y += 42.0;

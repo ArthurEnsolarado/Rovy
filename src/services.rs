@@ -75,6 +75,8 @@ pub enum Msg {
     Walls(u64, std::result::Result<(Vec<Wall>, bool), String>),
     Thumb(u64, String, Option<Arc<Img>>),
     /// Um punhado de papéis já conferidos, com as miniaturas.
+    /// A busca de papéis trocou a palavra digitada por esta.
+    Corrigido(u64, String),
     WallBit(u64, Vec<(Wall, Option<Arc<Img>>)>),
     WallNow(papel::Agora),
     WallBusy(String, f32),

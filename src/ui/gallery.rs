@@ -229,7 +229,31 @@ fn head(ui: &mut Ui, m: &Model) -> f32 {
         _ => format!("{n} papéis, {} no total. Os mais novos primeiro", crate::papel::megas(w.bytes)),
     };
     g.text(&what, r(X, y, W, 22.0), txt(13.0), p.muted, Al::L);
-    y + 28.0
+    // por assunto, do que tem mais ao que tem menos
+    let mut by: std::collections::BTreeMap<&str, usize> = Default::default();
+    w.mine.iter().for_each(|k| *by.entry(crate::papel::assunto(&m.st.papeis, k)).or_default() += 1);
+    if by.len() < 2 {
+        return y + 28.0;
+    }
+    let mut by: Vec<_> = by.into_iter().collect();
+    by.sort_by_key(|b| (std::cmp::Reverse(b.1), b.0));
+    let (mut x, sty) = (X, txt(13.0).bold());
+    let all = std::iter::once((None, n)).chain(by.into_iter().map(|b| (Some(b.0.to_string()), b.1)));
+    y += 28.0;
+    for (pick, many) in all {
+        let label = format!("{}  {many}", pick.as_deref().unwrap_or("Todos"));
+        let cw = g.width(&label, sty) + 24.0;
+        if x + cw > X + W {
+            break;
+        }
+        let (rc, on) = (r(x, y, cw, 30.0), w.pasta == pick);
+        let hot = ui.hit(rc, Act::Pasta(pick), label.clone());
+        let k = ui.ease(id(("pasta", x as i32)), 0.0, f32::from(u8::from(on)), 16.0);
+        ui.knob(rc, 7.0, p.up.mix(p.line, ui.heat(rc, hot)).mix(p.accent, k));
+        g.text(&label, rc, sty, p.text.mix(p.on_accent, k), Al::C);
+        x += cw + 7.0;
+    }
+    y + 40.0
 }
 
 /// O que vem escrito antes das fotos em "Descobrir". Devolve onde terminam.
@@ -245,7 +269,10 @@ fn note(ui: &mut Ui, m: &Model, y: f32) -> f32 {
         g.text(&label, r(X + 26.0, y, lw + 4.0, 28.0), txt(13.0), p.text, Al::L);
     } else {
         let what = match w.cat {
-            _ if !w.q.is_empty() => format!("Resultados de “{}”", w.q),
+            _ if !w.q.is_empty() => match &w.corrigido {
+                Some(c) => format!("Quase nada com “{}”. Mostrando “{c}”", w.q),
+                None => format!("Resultados de “{}”", w.q),
+            },
             Cat::Tema => format!("Escolhidos para combinar com o {}", m.cfg.tema.name()),
             _ => "As fotos mais recentes do Bing, em 4K".into(),
         };
@@ -293,7 +320,14 @@ fn photos(ui: &mut Ui, m: &Model, h: f32, scroll: f32, top: f32) -> f32 {
             continue;
         };
         let size = if it.size.0 > 0 { format!("{} × {}", it.size.0, it.size.1) } else { String::new() };
-        let name = if it.about.is_empty() { size.clone() } else { it.about.clone() };
+        let title = m.st.papeis.get(crate::papel::chave(&it.id)).map(|t| &t.1).filter(|t| saved && !t.is_empty());
+        let name = if let Some(t) = title {
+            format!("{t}  {}", it.about)
+        } else if it.about.is_empty() {
+            size.clone()
+        } else {
+            it.about.clone()
+        };
         // a parte escondida atrás do cabeçalho não recebe clique
         let cut = (scroll + top - rc.y).clamp(0.0, rc.h);
         let area = if cut < rc.h { R { y: rc.y + cut, h: rc.h - cut, ..rc } } else { R { h: 0.0, ..rc } };
@@ -390,7 +424,11 @@ fn photos(ui: &mut Ui, m: &Model, h: f32, scroll: f32, top: f32) -> f32 {
     }
     y += (w.items.len() + ghosts).div_ceil(COLS) as f32 * (th + GAP) + 4.0;
     let from = match w.cat {
-        _ if !w.q.is_empty() => "Imagens do wallhaven.cc, só conteúdo livre.",
+        _ if !w.q.is_empty() => "Do Wallhaven, do Danbooru e do Wikimedia Commons, só conteúdo livre.",
+        Cat::Anime => "Do Wallhaven e do Danbooru, só conteúdo livre.",
+        Cat::Natureza | Cat::Cidade => "Do Wallhaven e do Wikimedia Commons.",
+        Cat::Espaco => "Do Wallhaven e da NASA.",
+        Cat::Pinturas => "Do Wallhaven e do Museu de Arte de Cleveland, em domínio público.",
         Cat::Dia => "Fotos do Bing, para uso como papel de parede.",
         Cat::Baixados => "",
         Cat::Vivos => {

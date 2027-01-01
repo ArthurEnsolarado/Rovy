@@ -55,6 +55,9 @@ fn um_minuto() -> u64 {
 #[serde(default)]
 pub struct Config {
     pub tema: Look,
+    /// Qual das cores de vidro; nada segue o papel de parede.
+    #[serde(default)]
+    pub cor_do_vidro: Option<usize>,
     /// Configurações antigas (sem este número) ganham o que é novo uma vez só.
     #[serde(default)]
     pub versao: u32,
@@ -99,6 +102,7 @@ impl Default for Config {
         let v = |s: &[&str]| s.iter().map(|s| s.to_string()).collect();
         Config {
             tema: Look::default(),
+            cor_do_vidro: None,
             versao: 1,
             papel_nas_cores_do_tema: true,
             esconder_barra_do_windows: true,
@@ -177,6 +181,8 @@ pub struct State {
     pub launches: HashMap<String, u32>,
     /// O que foi aberto para cada texto digitado: da próxima vez, vem na frente.
     pub escolhas: BTreeMap<String, String>,
+    /// Papéis baixados: assunto em que foram achados e o título.
+    pub papeis: BTreeMap<String, (String, String)>,
     /// Papéis animados já usados, do mais recente ao mais antigo.
     pub vivos: Vec<Salvo>,
     /// Canais do YouTube adicionados.
@@ -217,6 +223,11 @@ fn json<T: DeserializeOwned>(s: &str) -> Option<T> {
 }
 
 impl Config {
+    /// A cor escolhida para o vidro; nada segue o papel de parede.
+    pub fn vidro(&self) -> Option<crate::theme::Col> {
+        crate::theme::Col::hex(crate::theme::VIDROS.get(self.cor_do_vidro?)?.1)
+    }
+
     pub fn load() -> Config {
         load("config.toml", |s| toml::from_str::<Config>(s).ok()).checked()
     }
@@ -700,6 +711,10 @@ pub struct Walls {
     pub thumbs: HashMap<String, Arc<Img>>,
     pub page: u32,
     pub more: bool,
+    /// A palavra que a busca usou no lugar da que foi digitada.
+    pub corrigido: Option<String>,
+    /// Nos baixados, só os deste assunto.
+    pub pasta: Option<String>,
     pub loading: bool,
     pub error: Option<String>,
     /// (papel, fração baixada; negativa quando ele já está no PC)
@@ -737,6 +752,8 @@ impl Default for Walls {
             thumbs: HashMap::new(),
             page: 0,
             more: false,
+            corrigido: None,
+            pasta: None,
             loading: false,
             error: None,
             busy: None,
@@ -843,7 +860,7 @@ impl Model {
 
     pub fn new(cfg: Config, st: State) -> Model {
         let now = Local::now();
-        let skin = Skin::new(cfg.tema, Palette::default(), &[]);
+        let skin = Skin::new(cfg.tema, Palette::default(), &[], cfg.vidro());
         Model {
             walls: Walls::default(),
             cfg,
@@ -904,7 +921,7 @@ impl Model {
     }
 
     pub fn skin_for(&self, look: Look) -> Skin {
-        Skin::new(look, self.photo, self.blur.as_ref().map(|b| b.px.as_slice()).unwrap_or(&[]))
+        Skin::new(look, self.photo, self.blur.as_ref().map(|b| b.px.as_slice()).unwrap_or(&[]), self.cfg.vidro())
     }
 
     /// Eventos de um dia; o `usize` é o índice em `st.events` quando dá para apagar.

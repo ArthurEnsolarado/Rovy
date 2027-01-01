@@ -81,11 +81,61 @@ pub enum Look {
     Luna,
     Terminal,
     Instrumento,
+    Liquido,
+    Sombra,
+    Preto,
+    Classico,
+    Neon,
+    Nordico,
+    Sakura,
+    Cafe,
+    Papel,
 }
 
+/// As dezesseis cores que o vidro do Windows 7 oferecia, com os nomes que tinha em português.
+pub const VIDROS: [(&str, &str); 16] = [
+    ("Céu", "74B8FC"),
+    ("Crepúsculo", "0046AD"),
+    ("Mar", "32CDCD"),
+    ("Folha", "14A600"),
+    ("Limão", "97D937"),
+    ("Sol", "FADC0E"),
+    ("Abóbora", "FF9C00"),
+    ("Rubi", "CE0F0F"),
+    ("Fúcsia", "FF0099"),
+    ("Rosa", "FCC7F8"),
+    ("Violeta", "6E3BA1"),
+    ("Lavanda", "8D5A94"),
+    ("Areia", "98844C"),
+    ("Chocolate", "4F1B1B"),
+    ("Ardósia", "555555"),
+    ("Gelo", "FCFCFC"),
+];
+
 impl Look {
-    pub const ALL: [Look; 7] =
-        [Look::Aero, Look::Frutiger, Look::Escuro, Look::Claro, Look::Luna, Look::Terminal, Look::Instrumento];
+    pub const ALL: [Look; 16] = [
+        Look::Aero,
+        Look::Frutiger,
+        Look::Liquido,
+        Look::Sombra,
+        Look::Luna,
+        Look::Classico,
+        Look::Escuro,
+        Look::Claro,
+        Look::Preto,
+        Look::Instrumento,
+        Look::Nordico,
+        Look::Cafe,
+        Look::Sakura,
+        Look::Papel,
+        Look::Neon,
+        Look::Terminal,
+    ];
+
+    /// Deixa ver o papel de parede através dele.
+    pub fn glass(self) -> bool {
+        matches!(self, Look::Aero | Look::Liquido | Look::Sombra)
+    }
 
     pub fn name(self) -> &'static str {
         match self {
@@ -96,6 +146,15 @@ impl Look {
             Look::Luna => "Luna",
             Look::Terminal => "Terminal",
             Look::Instrumento => "Instrumento",
+            Look::Liquido => "Liquid Glass",
+            Look::Sombra => "Dark Glass",
+            Look::Preto => "Preto puro",
+            Look::Classico => "Clássico",
+            Look::Neon => "Neon",
+            Look::Nordico => "Nórdico",
+            Look::Sakura => "Sakura",
+            Look::Cafe => "Café",
+            Look::Papel => "Papel",
         }
     }
 
@@ -104,7 +163,13 @@ impl Look {
         match self {
             Look::Aero | Look::Frutiger => ("Segoe UI", "Segoe UI"),
             Look::Escuro | Look::Claro => ("Segoe UI Variable Display", "Segoe UI Variable Text"),
-            Look::Luna => ("Tahoma", "Tahoma"),
+            Look::Luna | Look::Classico => ("Tahoma", "Tahoma"),
+            Look::Liquido | Look::Sombra | Look::Preto | Look::Nordico | Look::Sakura => {
+                ("Segoe UI Variable Display", "Segoe UI Variable Text")
+            }
+            Look::Neon => ("Bahnschrift", "Bahnschrift"),
+            Look::Cafe => ("Georgia", "Segoe UI Variable Text"),
+            Look::Papel => ("Georgia", "Georgia"),
             Look::Terminal => ("Cascadia Mono", "Cascadia Mono"),
             Look::Instrumento => ("Bahnschrift", "Segoe UI Variable Text"),
         }
@@ -113,8 +178,12 @@ impl Look {
     /// Multiplica todos os cantos arredondados.
     pub fn round(self) -> f32 {
         match self {
-            Look::Terminal => 0.0,
+            Look::Terminal | Look::Classico => 0.0,
+            Look::Papel => 0.25,
+            Look::Neon => 0.5,
             Look::Luna => 0.6,
+            Look::Liquido => 1.7,
+            Look::Sakura => 1.5,
             Look::Escuro | Look::Claro => 1.15,
             _ => 1.0,
         }
@@ -142,8 +211,8 @@ impl Skin {
         Skin { look: o.look, bar: self.bar.mix(o.bar, t), panel: self.panel.mix(o.panel, t), glass }
     }
 
-    /// `photo` é a paleta do papel de parede; `blur`, ele desfocado em BGRA.
-    pub fn new(look: Look, photo: Palette, blur: &[u8]) -> Skin {
+    /// `photo` é a paleta do papel de parede; `blur`, ele desfocado em BGRA; `cor`, a do vidro.
+    pub fn new(look: Look, photo: Palette, blur: &[u8], cor: Option<Col>) -> Skin {
         let h = |s| Col::hex(s).unwrap_or(Col::CLEAR);
         let white = |a| Col { r: 1.0, g: 1.0, b: 1.0, a };
         let (_, bc, bh) = to_oklch(photo.bg);
@@ -152,8 +221,12 @@ impl Skin {
         match look {
             Look::Instrumento => one(photo),
             Look::Aero => {
+                let bg = cor.map_or(oklch(0.22, (bc * 1.6).min(0.06), bh), |c| {
+                    let (l, c, h) = to_oklch(c);
+                    oklch(0.17 + 0.06 * l, c.min(0.12), h)
+                });
                 let p = Palette {
-                    bg: oklch(0.22, (bc * 1.6).min(0.06), bh),
+                    bg,
                     up: white(0.13),
                     line: white(0.26),
                     text: oklch(0.99, 0.003, bh),
@@ -163,6 +236,103 @@ impl Skin {
                 };
                 Skin { glass: glass_tint(&p, blur), ..one(p) }
             }
+            Look::Sombra => {
+                let (c, h) = cor.map(to_oklch).map_or((bc.min(0.02), bh), |(_, c, h)| (c.min(0.05), h));
+                let p = Palette {
+                    bg: oklch(0.10, c, h),
+                    up: white(0.08),
+                    line: white(0.14),
+                    text: oklch(0.96, 0.003, h),
+                    muted: oklch(0.80, 0.01, h),
+                    accent: oklch(0.84, ac.clamp(0.05, 0.13), ah),
+                    ..photo
+                };
+                Skin { glass: glass_tint(&p, blur).max(0.62), ..one(p) }
+            }
+            Look::Liquido => {
+                let black = |a| Col { r: 0.02, g: 0.04, b: 0.08, a };
+                let (c, h) = cor.map(to_oklch).map_or((bc.min(0.02), bh), |(_, c, h)| (c.min(0.07), h));
+                let p = Palette {
+                    bg: oklch(0.97, c, h),
+                    up: black(0.07),
+                    line: black(0.16),
+                    text: oklch(0.17, 0.02, bh),
+                    muted: oklch(0.34, 0.02, bh),
+                    accent: oklch(0.36, ac.clamp(0.08, 0.16), ah),
+                    on_accent: oklch(0.99, 0.0, 0.0),
+                    alert: oklch(0.38, 0.15, 0.5),
+                };
+                Skin { glass: glass_tint(&p, blur), ..one(p) }
+            }
+            Look::Preto => one(Palette {
+                bg: h("000000"),
+                up: h("1A1A1C"),
+                line: h("2E2E32"),
+                text: h("F2F2F3"),
+                muted: h("A6A6AC"),
+                accent: oklch(0.82, ac.clamp(0.06, 0.15), ah),
+                ..photo
+            }),
+            Look::Classico => one(Palette {
+                bg: h("C6C6C6"),
+                up: h("DCDCDC"),
+                line: h("808080"),
+                text: h("000000"),
+                muted: h("363636"),
+                accent: h("000080"),
+                on_accent: h("FFFFFF"),
+                alert: h("8A0000"),
+            }),
+            Look::Neon => one(Palette {
+                bg: h("170B2E"),
+                up: h("2B1650"),
+                line: h("7A2C9E"),
+                text: h("FBEFFF"),
+                muted: h("C9A6E8"),
+                accent: h("FF7ACB"),
+                on_accent: h("22062E"),
+                alert: h("FFC247"),
+            }),
+            Look::Nordico => one(Palette {
+                bg: h("29303D"),
+                up: h("363F50"),
+                line: h("4A5568"),
+                text: h("EEF2F8"),
+                muted: h("B8C4D6"),
+                accent: h("9AD0D8"),
+                on_accent: h("17202B"),
+                alert: h("F0B0A0"),
+            }),
+            Look::Sakura => one(Palette {
+                bg: h("FFF6F8"),
+                up: h("FBE3EA"),
+                line: h("EDBFCD"),
+                text: h("43202D"),
+                muted: h("7A4659"),
+                accent: h("A82C5C"),
+                on_accent: h("FFFFFF"),
+                alert: h("9A3200"),
+            }),
+            Look::Cafe => one(Palette {
+                bg: h("241913"),
+                up: h("35261D"),
+                line: h("553E30"),
+                text: h("F6EADC"),
+                muted: h("CDB49E"),
+                accent: h("EBB06E"),
+                on_accent: h("2A180B"),
+                alert: h("FF9C82"),
+            }),
+            Look::Papel => one(Palette {
+                bg: h("F3EEE2"),
+                up: h("E6DFCE"),
+                line: h("B9AE97"),
+                text: h("211D18"),
+                muted: h("544C40"),
+                accent: h("7C2D1C"),
+                on_accent: h("FBF7EE"),
+                alert: h("8C1D18"),
+            }),
             Look::Frutiger => one(Palette {
                 bg: h("E4F6FD"),
                 up: Col { a: 0.13, ..h("0A6FB0") },
@@ -230,23 +400,28 @@ impl Skin {
     }
 }
 
-/// A menor cobertura em que o texto de apoio ainda se lê sobre a parte mais clara do papel.
+/// A menor cobertura em que o texto de apoio ainda se lê, da parte mais clara à mais escura do papel.
 fn glass_tint(p: &Palette, blur: &[u8]) -> f32 {
     let lum = |c: &[u8]| c[0] as f32 * 0.11 + c[1] as f32 * 0.59 + c[2] as f32 * 0.3;
-    let worst = blur.chunks_exact(4).max_by(|a, b| lum(a).total_cmp(&lum(b))).unwrap_or(&[128, 128, 128, 255]);
-    let px = Col { r: worst[2] as f32 / 255.0, g: worst[1] as f32 / 255.0, b: worst[0] as f32 / 255.0, a: 1.0 };
+    let col = |c: &[u8]| Col { r: c[2] as f32 / 255.0, g: c[1] as f32 / 255.0, b: c[0] as f32 / 255.0, a: 1.0 };
+    let by = |a: &&[u8], b: &&[u8]| lum(a).total_cmp(&lum(b));
+    let none = [128, 128, 128, 255];
+    let most = col(blur.chunks_exact(4).max_by(by).unwrap_or(&none));
+    let least = col(blur.chunks_exact(4).min_by(by).unwrap_or(&none));
     let mut t = 0.42;
     let dim = |bg| contrast(p.muted, bg).min(contrast(p.accent, bg));
-    while t < 0.95 && dim(glass_worst(p, px, t)) < 4.6 {
+    while t < 0.95 && dim(glass_worst(p, most, t)).min(dim(glass_worst(p, least, t))) < 4.6 {
         t += 0.02;
     }
     t
 }
 
-/// Vidro + tinta + brilho + realce de item: o fundo mais claro que um texto pode pegar.
+/// Vidro + tinta + brilho + realce de item: o que um texto pega por baixo.
 fn glass_worst(p: &Palette, px: Col, t: f32) -> Col {
     let white = Col { r: 1.0, g: 1.0, b: 1.0, a: 1.0 };
-    px.mix(p.bg, t).mix(white, GLOSS).mix(white, p.up.a)
+    // no vidro claro o brilho ajuda o texto escuro: conta como se não houvesse
+    let gloss = if p.text.g > 0.5 { GLOSS } else { 0.0 };
+    px.mix(p.bg, t).mix(white, gloss).mix(Col { a: 1.0, ..p.up }, p.up.a)
 }
 /// Opacidade média do brilho atrás do texto no tema de vidro.
 pub const GLOSS: f32 = 0.10;
@@ -373,9 +548,13 @@ mod tests {
                 [(255u8, 255, 255), (0, 0, 0), (250, 220, 40), (30, 90, 220), (200, 30, 40), (120, 125, 130)]
             {
                 let px = [b, g, r, 255].repeat(64);
-                let s = Skin::new(look, Palette::from_pixels(&px), &px);
-                for (place, p) in [("barra", s.bar), ("painel", s.panel)] {
-                    let bg = if look == Look::Aero {
+                let cores = VIDROS.iter().map(|v| Col::hex(v.1)).chain([None]);
+                let skins = cores.filter(|c| c.is_none() || look.glass());
+                for (s, place, p) in skins
+                    .map(|c| Skin::new(look, Palette::from_pixels(&px), &px, c))
+                    .flat_map(|s| [(s, "barra", s.bar), (s, "painel", s.panel)])
+                {
+                    let bg = if look.glass() {
                         let c = Col { r: r as f32 / 255.0, g: g as f32 / 255.0, b: b as f32 / 255.0, a: 1.0 };
                         glass_worst(&p, c, s.glass)
                     } else {

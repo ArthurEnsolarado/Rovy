@@ -4,6 +4,7 @@
 //! de `HOSTS`, sem seguir redirecionamento, com teto de tamanho; o nome do arquivo é montado
 //! aqui e o tipo sai dos primeiros bytes, nunca do que o servidor disse.
 
+use crate::acervos;
 use crate::gfx::{self, Gfx, Img, R, Src, r};
 use crate::model::{Antigo, home};
 use crate::parse::clean;
@@ -11,7 +12,7 @@ use crate::services::{Http, Msg, Out, esc};
 use crate::theme::Look;
 use crate::vivo::{Canal, Salvo};
 use serde_json::Value;
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering::Relaxed};
@@ -43,12 +44,13 @@ pub enum Cat {
     Carros,
     Minimalista,
     Arte,
+    Pinturas,
     Dia,
     Baixados,
 }
 
 impl Cat {
-    pub const ALL: [Cat; 12] = [
+    pub const ALL: [Cat; 13] = [
         Cat::Tema,
         Cat::Anime,
         Cat::Natureza,
@@ -58,6 +60,7 @@ impl Cat {
         Cat::Carros,
         Cat::Minimalista,
         Cat::Arte,
+        Cat::Pinturas,
         Cat::Dia,
         Cat::Baixados,
         Cat::Vivos,
@@ -74,6 +77,7 @@ impl Cat {
             Cat::Carros => "Carros",
             Cat::Minimalista => "Minimalista",
             Cat::Arte => "Arte digital",
+            Cat::Pinturas => "Pinturas",
             Cat::Dia => "Foto do dia",
             Cat::Baixados => "Baixados",
         }
@@ -122,6 +126,36 @@ fn for_look(l: Look) -> [Query; 4] {
         Look::Instrumento => {
             [("sunset", "100", ""), ("sunset", "010", ""), ("firewatch", "110", ""), ("mountains sunset", "100", "")]
         }
+        Look::Liquido => [
+            ("colorful abstract", "100", ""),
+            ("gradient", "110", ""),
+            ("macos", "110", ""),
+            ("waves colorful", "100", ""),
+        ],
+        Look::Sombra => {
+            [("dark abstract", "100", ""), ("smoke", "100", ""), ("dark nature", "100", ""), ("night rain", "110", "")]
+        }
+        Look::Preto => {
+            [("amoled", "110", ""), ("eclipse", "110", ""), ("black background", "010", ""), ("black", "100", "000000")]
+        }
+        Look::Classico => {
+            [("windows 95", "110", ""), ("pixel art", "110", ""), ("retro computer", "110", ""), ("8 bit", "110", "")]
+        }
+        Look::Neon => {
+            [("synthwave", "110", ""), ("vaporwave", "110", ""), ("neon city", "110", ""), ("outrun", "110", "")]
+        }
+        Look::Nordico => {
+            [("aurora borealis", "100", ""), ("fjord", "100", ""), ("foggy mountains", "100", ""), ("nord", "110", "")]
+        }
+        Look::Sakura => {
+            [("cherry blossom", "110", ""), ("sakura", "010", ""), ("japan spring", "100", ""), ("pink sky", "010", "")]
+        }
+        Look::Cafe => {
+            [("coffee", "110", ""), ("cozy", "110", ""), ("autumn forest", "100", ""), ("library", "110", "")]
+        }
+        Look::Papel => {
+            [("ukiyo-e", "110", ""), ("ink painting", "110", ""), ("engraving", "100", ""), ("map", "100", "")]
+        }
     }
 }
 
@@ -135,21 +169,30 @@ fn tint(l: Look) -> &'static str {
         Look::Luna => "0066cc",
         Look::Terminal => "336600",
         Look::Instrumento => "ff9900",
+        Look::Liquido => "66cccc",
+        Look::Sombra | Look::Preto => "000000",
+        Look::Classico => "0099cc",
+        Look::Neon => "993399",
+        Look::Nordico => "424153",
+        Look::Sakura => "ea4c88",
+        Look::Cafe => "663300",
+        Look::Papel => "ffffcc",
     }
 }
 
 #[derive(Clone, PartialEq, Debug)]
 pub enum From {
-    /// Desenhado aqui mesmo.
-    Art(Look),
-    Net {
-        thumb: String,
-        full: String,
-    },
+    Net { thumb: String, full: String },
     File(PathBuf),
 }
 
-#[derive(Clone, PartialEq, Debug)]
+impl Default for From {
+    fn default() -> Self {
+        From::File(PathBuf::new())
+    }
+}
+
+#[derive(Clone, PartialEq, Debug, Default)]
 pub struct Wall {
     /// Só letras minúsculas, números, `-` e `_`: vira nome de arquivo.
     pub id: String,
@@ -170,6 +213,8 @@ pub struct Find {
     pub vivos: Vec<Salvo>,
     /// Em vez deles, os vídeos deste canal do YouTube.
     pub canal: Option<String>,
+    /// Dos baixados, só estes.
+    pub so: Option<HashSet<String>>,
 }
 
 /// Em que tela o papel entra.
@@ -200,7 +245,10 @@ pub fn folder() -> PathBuf {
 pub fn allowed(url: &str) -> bool {
     url.len() < 600
         && url.bytes().all(|b| b.is_ascii_graphic() && b != b'\\')
-        && url.strip_prefix("https://").and_then(|u| u.split_once('/')).is_some_and(|(host, _)| HOSTS.contains(&host))
+        && url
+            .strip_prefix("https://")
+            .and_then(|u| u.split_once('/'))
+            .is_some_and(|(host, _)| HOSTS.contains(&host) || acervos::HOSTS.contains(&host))
 }
 
 fn safe_id(s: &str) -> bool {
@@ -296,6 +344,23 @@ pub fn megas(b: u64) -> String {
 pub fn chave(id: &str) -> &str {
     let s = id.strip_prefix("local:").unwrap_or(id);
     s.strip_suffix(".jpg").or(s.strip_suffix(".jpeg")).or(s.strip_suffix(".png")).unwrap_or(s)
+}
+
+/// Assunto dos papéis achados por palavra.
+pub const BUSCAS: &str = "Buscas";
+
+/// Em que assunto fica um papel baixado: o de quando foi escolhido ou, antes disso, o do acervo.
+pub fn assunto<'a>(known: &'a BTreeMap<String, (String, String)>, key: &str) -> &'a str {
+    if let Some(k) = known.get(key) {
+        return &k.0;
+    }
+    match key.split('-').next().unwrap_or("") {
+        "bing" => Cat::Dia.name(),
+        "nasa" => Cat::Espaco.name(),
+        "danbooru" => Cat::Anime.name(),
+        "museu" => Cat::Pinturas.name(),
+        _ => "Outros",
+    }
 }
 
 /// O que está em cada monitor e o que já foi baixado.
@@ -402,10 +467,14 @@ pub fn do_canal(c: &Canal) -> Vec<Wall> {
 pub fn find(h: &Http, f: &Find) -> std::result::Result<(Vec<Wall>, bool), String> {
     let color = if f.tint && f.cat.tints() { tint(f.look) } else { "" };
     if !f.q.is_empty() {
-        return wallhaven(h, &f.q, "110", "", "relevance", f.page);
+        return by_word(h, &f.q, f.page);
     }
     let (q, cats) = match f.cat {
-        Cat::Baixados => return Ok((local(), false)),
+        Cat::Baixados => {
+            let mut all = local();
+            all.retain(|w| f.so.as_ref().is_none_or(|s| s.contains(chave(&w.id))));
+            return Ok((all, false));
+        }
         Cat::Vivos => return Ok((f.vivos.iter().map(vivo).collect(), false)),
         Cat::Dia => {
             let get = |i| {
@@ -435,9 +504,6 @@ pub fn find(h: &Http, f: &Find) -> std::result::Result<(Vec<Wall>, bool), String
             let lists: Vec<_> = got.into_iter().flatten().collect();
             let more = lists.iter().any(|l| l.1);
             let mut out: Vec<Wall> = Vec::new();
-            if f.page == 1 {
-                out.push(art(f.look));
-            }
             for i in 0..64 {
                 for w in lists.iter().filter_map(|l| l.0.get(i)) {
                     if !out.iter().any(|o| o.id == w.id) {
@@ -455,26 +521,43 @@ pub fn find(h: &Http, f: &Find) -> std::result::Result<(Vec<Wall>, bool), String
         Cat::Carros => ("car", "110"),
         Cat::Minimalista => ("minimalism", "110"),
         Cat::Arte => ("digital art", "110"),
+        Cat::Pinturas => ("painting", "100"),
     };
-    let first = wallhaven(h, q, cats, color, "favorites", f.page)?;
+    // só o Wallhaven filtra por cor; sem filtro, os outros acervos entram na roda
+    let (first, more) = std::thread::scope(|s| {
+        let more = s.spawn(|| if color.is_empty() { acervos::by_cat(h, f.cat, f.page) } else { vec![] });
+        (wallhaven(h, q, cats, color, "favorites", f.page), more.join().unwrap_or_default())
+    });
+    let first = match first {
+        Err(_) if !more.is_empty() => (more, true),
+        Err(e) => return Err(e),
+        Ok((v, next)) => (acervos::weave(vec![v, more]), next),
+    };
     if first.0.is_empty() && f.page == 1 && !color.is_empty() {
         return wallhaven(h, q, cats, "", "favorites", 1);
     }
     Ok(first)
 }
 
-pub fn art(l: Look) -> Wall {
-    Wall {
-        id: format!("rovy-{l:?}").to_lowercase(),
-        from: From::Art(l),
-        size: (0, 0),
-        about: "Desenhado pelo Rovy".into(),
+/// A busca em todos os acervos. A palavra sai em inglês, que é como eles etiquetam.
+fn by_word(h: &Http, q: &str, page: u32) -> std::result::Result<(Vec<Wall>, bool), String> {
+    let q = &acervos::english(q);
+    let (a, b) = std::thread::scope(|s| {
+        let b = s.spawn(|| acervos::by_word(h, q, page));
+        (wallhaven(h, q, "110", "", "relevance", page), b.join().unwrap_or_default())
+    });
+    match a {
+        Err(_) if !b.is_empty() => Ok((b, true)),
+        Err(e) => Err(e),
+        Ok((v, more)) => Ok((acervos::weave(vec![v, b]), more)),
     }
 }
 
+/// Resultado demais para ser erro de digitação.
+const BASTA: usize = 6;
+
 fn thumb(h: &Http, w: &Wall) -> Option<Arc<Img>> {
     match &w.from {
-        From::Art(l) => Some(Img::new(320, 180, crate::art::paint(*l, 320, 180))),
         From::File(p) => gfx::decode(Src::Path(&p.to_string_lossy()), 320).ok(),
         From::Net { thumb, .. } => {
             let b = h.bytes(thumb, MAX_THUMB, 20, |_| {}).ok()?;
@@ -520,8 +603,8 @@ fn desenho(i: &Img) -> Option<u64> {
 fn serve(f: &Find, i: &Img, seen: &mut Vec<u64>) -> bool {
     let l = claro(i);
     let wrong = match f.look {
-        Look::Escuro | Look::Terminal => l > 120,
-        Look::Claro => l < 110,
+        Look::Escuro | Look::Terminal | Look::Sombra | Look::Preto | Look::Cafe => l > 120,
+        Look::Claro | Look::Sakura | Look::Papel => l < 110,
         _ => false,
     };
     if f.cat == Cat::Tema && f.q.is_empty() && wrong {
@@ -549,7 +632,21 @@ pub fn finder(rx: Receiver<Find>, out: Out) {
                 out.send(Msg::Canal(f.gen_, c));
                 (v, false)
             }),
-            None => find(&h, &f),
+            None => {
+                let got = find(&h, &f);
+                // quase nada: pode ter sido o dedo. Tenta a palavra conhecida mais próxima
+                let few = matches!(&got, Ok((v, _)) if v.len() < BASTA) && f.page == 1;
+                match acervos::fix(&f.q).filter(|_| few && !stale()) {
+                    Some(q) => match by_word(&h, &q, 1) {
+                        Ok(v) if v.0.len() >= BASTA => {
+                            out.send(Msg::Corrigido(f.gen_, q));
+                            Ok(v)
+                        }
+                        _ => got,
+                    },
+                    None => got,
+                }
+            }
         };
         // da internet, cada punhado só aparece depois de conferido: nada some nem pula na tela
         let net = f.canal.is_none() && (!f.q.is_empty() || !matches!(f.cat, Cat::Vivos | Cat::Baixados));
@@ -575,9 +672,8 @@ pub fn finder(rx: Receiver<Find>, out: Out) {
                 if stale() {
                     break;
                 }
-                let own = |w: &Wall| matches!(w.from, From::Art(_));
                 let both = part.iter().cloned().zip(imgs);
-                let good = both.filter(|(w, i)| own(w) || i.as_ref().is_none_or(|i| serve(&f, i, &mut seen)));
+                let good = both.filter(|(_, i)| i.as_ref().is_none_or(|i| serve(&f, i, &mut seen)));
                 out.send(Msg::WallBit(f.gen_, good.collect()));
             }
             out.send(Msg::Walls(f.gen_, Ok((vec![], *more && !v.is_empty()))));
@@ -612,26 +708,33 @@ pub fn finder(rx: Receiver<Find>, out: Out) {
     }
 }
 
+/// Etiquetas do Wallhaven para imagem gerada: "AI art", "Midjourney" e "Stable Diffusion".
+const IA: [u64; 3] = [133_451, 137_348, 137_548];
+
+/// O papel está etiquetado como feito por IA? A busca do Wallhaven já os esconde; isto confere de
+/// novo antes de baixar. O Danbooru é conferido na própria busca.
+fn de_ia(h: &Http, id: &str) -> bool {
+    let Some(id) = id.strip_prefix("wallhaven-") else { return false };
+    let Some(v) = h.json(&format!("https://wallhaven.cc/api/v1/w/{id}")) else { return false };
+    let tags = v["data"]["tags"].as_array().map(Vec::as_slice).unwrap_or_default();
+    tags.iter().filter_map(|t| t["id"].as_u64()).any(|t| IA.contains(&t))
+}
+
 /// Arquivo do papel no disco, baixando se preciso. O nome nunca vem do servidor.
 fn fetch(h: &Http, w: &Wall, mut tell: impl FnMut(f32)) -> std::result::Result<PathBuf, String> {
     let dir = folder();
     std::fs::create_dir_all(&dir).map_err(|_| "Não deu para criar a pasta de papéis")?;
     match &w.from {
         From::File(p) => Ok(p.clone()),
-        From::Art(l) => {
-            let (sw, sh) = unsafe { (GetSystemMetrics(SM_CXSCREEN).max(1280), GetSystemMetrics(SM_CYSCREEN).max(720)) };
-            let p = home().join(format!("tema-{l:?}.png").to_lowercase());
-            let px = crate::art::paint(*l, sw as usize, sh as usize);
-            gfx::save_png(&p.to_string_lossy(), sw as u32, sh as u32, &px)
-                .map_err(|_| "Não deu para gravar o papel")?;
-            Ok(p)
-        }
         From::Net { full, .. } => {
             if !safe_id(&w.id) {
                 return Err("Nome de papel inválido".into());
             }
             if let Some(p) = ["jpg", "png"].iter().map(|e| dir.join(format!("{}.{e}", w.id))).find(|p| p.is_file()) {
                 return Ok(p);
+            }
+            if de_ia(h, &w.id) {
+                return Err("Esse está marcado como feito por IA. Escolha outro".into());
             }
             tell(0.0); // só daqui em diante é download
             let b = h.bytes(full, MAX_FILE, 240, tell)?;
@@ -1140,7 +1243,17 @@ mod tests {
     fn descobrir_de_verdade() {
         let h = Http::new();
         for (cat, look) in [(Cat::Tema, Look::Escuro), (Cat::Tema, Look::Claro), (Cat::Anime, Look::Escuro)] {
-            let f = Find { cat, look, q: String::new(), tint: false, page: 1, gen_: 1, vivos: vec![], canal: None };
+            let f = Find {
+                cat,
+                look,
+                q: String::new(),
+                tint: false,
+                page: 1,
+                gen_: 1,
+                vivos: vec![],
+                canal: None,
+                so: None,
+            };
             let t0 = std::time::Instant::now();
             let v = find(&h, &f).unwrap().0;
             let next = AtomicUsize::new(0);
@@ -1184,7 +1297,7 @@ mod tests {
         }
         std::fs::create_dir_all(folder()).unwrap();
         let p = folder().join("rovy-teste-lixeira.png");
-        gfx::save_png(&p.to_string_lossy(), 32, 18, &crate::art::paint(Look::Aero, 32, 18)).unwrap();
+        gfx::save_png(&p.to_string_lossy(), 32, 18, &[90; 32 * 18 * 4]).unwrap();
         let v = local();
         assert_eq!((v.len(), chave(&v[0].id)), (1, "rovy-teste-lixeira"));
         assert!(apagar(&v[0]) && !p.exists() && local().is_empty());
@@ -1192,7 +1305,6 @@ mod tests {
 
     #[test]
     fn repetido_e_tom_errado_saem() {
-        let look = |l| Img::new(320, 180, crate::art::paint(l, 320, 180));
         let img = |f: &dyn Fn(u32, u32) -> u8| {
             let px = (0..320 * 180).flat_map(|i| [f(i % 320, i / 320), f(i % 320, i / 320), f(i % 320, i / 320), 255]);
             Img::new(320, 180, px.collect())
@@ -1206,6 +1318,7 @@ mod tests {
             gen_: 1,
             vivos: vec![],
             canal: None,
+            so: None,
         };
         let (a, dim) = (
             img(&|x, y| ((x / 20 * 37 + y / 30 * 91) % 200) as u8),
@@ -1217,9 +1330,10 @@ mod tests {
         assert!(serve(&f, &a, &mut seen) && !serve(&f, &dim, &mut seen), "a mesma arte mais escura é repetida");
         assert!(serve(&f, &black, &mut seen) && serve(&f, &black, &mut seen), "lisa não dá para comparar");
         assert!(serve(&f, &white, &mut seen) && !serve(&find(Cat::Tema), &white, &mut seen));
-        assert!(serve(&find(Cat::Tema), &look(Look::Escuro), &mut seen));
+        let night = img(&|x, y| ((x / 25 * 53 + y / 18 * 29) % 90) as u8);
+        assert!(serve(&find(Cat::Tema), &night, &mut seen));
         assert_eq!((chave("local:wallhaven-a1.jpg"), chave("wallhaven-a1")), ("wallhaven-a1", "wallhaven-a1"));
-        let away = Wall { from: From::File("C:/Windows/win.ini".into()), ..art(Look::Escuro) };
+        let away = Wall { from: From::File("C:/Windows/win.ini".into()), ..Wall::default() };
         assert!(!apagar(&away), "só apaga da nossa pasta");
     }
 
@@ -1262,9 +1376,22 @@ mod tests {
         }
         let h = Http::new();
         let ask = |cat, look| {
-            find(&h, &Find { cat, look, q: String::new(), tint: true, page: 1, gen_: 0, vivos: vec![], canal: None })
-                .expect(cat_name(cat))
-                .0
+            find(
+                &h,
+                &Find {
+                    cat,
+                    look,
+                    q: String::new(),
+                    tint: true,
+                    page: 1,
+                    gen_: 0,
+                    vivos: vec![],
+                    canal: None,
+                    so: None,
+                },
+            )
+            .expect(cat_name(cat))
+            .0
         };
         fn cat_name(c: Cat) -> &'static str {
             c.name()

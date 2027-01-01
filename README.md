@@ -145,7 +145,7 @@ Isto não protege contra um programa malicioso que já roda com a sua conta: ele
 | `tray.rs`, `ui/peek.rs` | bandeja, prévia das janelas |
 | `parse.rs`, `search.rs`, `edit.rs` | texto, busca, cursor e seleção |
 | `cidades.rs` | cidade mais próxima, sem rede |
-| `papel.rs`, `art.rs` | galeria, downloads, onda e papéis dos temas |
+| `papel.rs`, `acervos.rs` | galeria, downloads, onda e os acervos |
 | `vivo.rs`, `vivo/` | papéis animados, num processo separado |
 | `guarda.rs`, `ataque.rs` | proteções e os ataques que as testam |
 

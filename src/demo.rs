@@ -5,7 +5,7 @@ use crate::gfx::*;
 use crate::model::*;
 use crate::parse::Event;
 use crate::search::{self, Index};
-use crate::theme::{Look, Palette};
+use crate::theme::{Look, Palette, oklch};
 use crate::ui::{self, BAR_H, DIAL_W, Ui};
 use chrono::{Duration as Days, Local, NaiveDate, TimeZone};
 use std::sync::Arc;
@@ -15,8 +15,26 @@ use windows::core::Result;
 const W: f32 = 1600.0;
 const H: f32 = 900.0;
 
+/// Papel de exemplo: as imagens de `ROVY_FUNDOS`, em ordem, ou um degradê liso.
+fn fundo(i: usize, w: u32, h: u32) -> Arc<Img> {
+    let dir = std::env::var("ROVY_FUNDOS").ok().and_then(|d| std::fs::read_dir(d).ok());
+    let mut all: Vec<_> = dir.into_iter().flatten().flatten().map(|f| f.path()).collect();
+    all.sort();
+    if let Some(p) = all.get(i % all.len().max(1))
+        && let Ok(img) = crate::gfx::decode_cover(crate::gfx::Src::Path(&p.to_string_lossy()), w, h)
+    {
+        return img;
+    }
+    let (a, b) = (oklch(0.35, 0.06, i as f32 * 0.9), oklch(0.62, 0.08, i as f32 * 0.9 + 0.8));
+    let px = (0..w * h).flat_map(|n| {
+        let c = a.mix(b, (n / w) as f32 / h as f32);
+        [c.b, c.g, c.r, 1.0].map(|v| (v * 255.0) as u8)
+    });
+    Img::new(w, h, px.collect())
+}
+
 fn scene(look: Look) -> Arc<Img> {
-    Img::new(1600, 900, crate::art::paint(look, 1600, 900))
+    fundo(Look::ALL.iter().position(|l| *l == look).unwrap_or(0), 1600, 900)
 }
 
 fn model(look: Look, bg: &Img) -> Model {
@@ -136,7 +154,7 @@ fn model(look: Look, bg: &Img) -> Model {
         pos: 96.0,
         dur: 224.0,
         at: Instant::now(),
-        cover: Some(Img::new(256, 256, crate::art::paint(Look::Frutiger, 256, 256))),
+        cover: Some(fundo(1, 256, 256)),
     });
     m.beat = [0.8, 0.55, 0.3];
     m.lyrics = [
@@ -261,6 +279,10 @@ pub fn render(dir: &str) -> Result<()> {
         let name = |n: &str| format!("{dir}\\{look:?}-{n}.png").to_lowercase();
         shot(&g, &m, &bg, 0.0, vec![], &name("1-barra"))?;
         shot(&g, &m, &bg, 1.0, vec![], &name("2-mostrador"))?;
+        // sem lugar para o player na barra, o mostrador fechado fica com os botões
+        m.cfg.musica_na_barra = false;
+        shot(&g, &m, &bg, 0.0, vec![], &name("2-mostrador-botoes"))?;
+        m.cfg.musica_na_barra = true;
 
         let height = |m: &Model| {
             let mut h = 0.0;
@@ -384,18 +406,18 @@ pub fn render(dir: &str) -> Result<()> {
                 id: format!("i{i}"),
                 size: (3840, 2160),
                 about: String::new(),
-                ..crate::papel::art(look)
+                ..Default::default()
             })
             .collect();
-        for (i, l) in (0..17).zip(Look::ALL.into_iter().cycle()) {
-            x.walls.thumbs.insert(format!("i{i}"), Img::new(256, 144, crate::art::paint(l, 256, 144)));
+        for i in 0..17 {
+            x.walls.thumbs.insert(format!("i{i}"), fundo(i, 256, 144));
         }
         x.walls.screens = vec![[0, 0, 1920, 1080], [-1920, 0, 0, 1080]];
         (x.walls.current, x.walls.busy) = (vec!["i0".into()], Some(("i5".into(), 0.43)));
         x.walls.more = true;
         x.walls.mine = ["i0", "i3", "i6"].map(String::from).into();
-        for (q, l) in x.walls.screens.clone().into_iter().zip([look, Look::Instrumento]) {
-            x.walls.faces.insert(q, Img::new(320, 180, crate::art::paint(l, 320, 180)));
+        for (i, q) in x.walls.screens.clone().into_iter().enumerate() {
+            x.walls.faces.insert(q, fundo(i * 5, 320, 180));
         }
         let d: Draw = Box::new(|ui| {
             ui::panels::draw(ui, &x, H - BAR_H - 16.0, 0.0);
@@ -407,6 +429,9 @@ pub fn render(dir: &str) -> Result<()> {
         (x.walls.items, x.walls.more, x.walls.bytes) = (x.walls.items[..7].to_vec(), false, 61 << 20);
         x.walls.items.iter_mut().for_each(|i| i.about = "8,7 MB".into());
         x.walls.mine = x.walls.items.iter().map(|i| i.id.clone()).collect();
+        for (i, c) in [crate::papel::Cat::Anime, crate::papel::Cat::Espaco].into_iter().cycle().enumerate().take(5) {
+            x.st.papeis.insert(format!("i{i}"), (c.name().into(), "Nebulosa do Caranguejo, NASA".into()));
+        }
         let d: Draw = Box::new(|ui| {
             ui::panels::draw(ui, &x, 620.0, 0.0);
         });
@@ -430,8 +455,8 @@ pub fn render(dir: &str) -> Result<()> {
                 x.cfg.vivos = vec![Vivo { fonte: names[0].0.into(), volume: 35, ..Default::default() }];
                 let c = |n: &str| crate::vivo::Canal { nome: n.into(), ..Default::default() };
                 x.st.canais = vec![c("Paisagens 4K"), c("Chuva & Lo-fi")];
-                for (l, (f, _)) in Look::ALL.into_iter().cycle().skip(2).zip(names).take(2) {
-                    x.walls.thumbs.insert(f.into(), Img::new(256, 144, crate::art::paint(l, 256, 144)));
+                for (i, (f, _)) in names.into_iter().enumerate().take(2) {
+                    x.walls.thumbs.insert(f.into(), fundo(i + 2, 256, 144));
                 }
             }
             let h = {
