@@ -12,7 +12,8 @@ pub const W: f32 = PANEL_W - 2.0 * X;
 pub fn width(p: &Panel) -> f32 {
     match p {
         Panel::Papeis => super::gallery::GALLERY_W,
-        Panel::Sistema => super::sistema::WIDE,
+        Panel::Sistema(_) => super::sistema::WIDE,
+        Panel::Config => super::ajustes::WIDE,
         _ => PANEL_W,
     }
 }
@@ -27,7 +28,7 @@ pub fn draw(ui: &mut Ui, m: &Model, h: f32, scroll: f32) -> f32 {
             end = match m.panel.clone() {
                 Panel::Agenda => agenda(ui, m),
                 Panel::Clima => clima(ui, m),
-                Panel::Sistema => super::sistema::draw(ui, m),
+                Panel::Sistema(part) => super::sistema::draw(ui, m, part),
                 Panel::Tarefas => tarefas(ui, m),
                 Panel::Foco => {
                     let y = title(ui, tr("Timer e foco"));
@@ -39,7 +40,7 @@ pub fn draw(ui: &mut Ui, m: &Model, h: f32, scroll: f32) -> f32 {
                 Panel::Moedas => moedas(ui, m),
                 Panel::Github => github(ui, m),
                 Panel::Rapido => rapido(ui, m),
-                Panel::Config => config(ui, m),
+                Panel::Config => super::ajustes::draw(ui, m, h, scroll),
                 Panel::Temas => temas(ui, m, h, scroll),
                 Panel::Papeis => super::gallery::draw(ui, m, h, scroll),
                 Panel::Bandeja => bandeja(ui, m),
@@ -429,7 +430,13 @@ fn switch(ui: &mut Ui, y: f32, on: bool, act: Act, label: &str, sub: &str) -> f3
         g.text(label, r(X, y + 5.0, W - 56.0, 20.0), txt(14.0), p.text, Al::L);
         g.text(sub, r(X, y + 25.0, W - 56.0, 18.0), txt(12.0), p.muted, Al::L);
     }
-    let t = r(X + W - 40.0, y + h / 2.0 - 11.0, 40.0, 22.0);
+    chave(ui, r(X + W - 40.0, y + h / 2.0 - 11.0, 40.0, 22.0), on, label);
+    y + h
+}
+
+/// Só o desenho da chave; quem chama cuida do clique.
+pub fn chave(ui: &Ui, t: R, on: bool, label: &str) {
+    let (g, p) = (ui.g, ui.p);
     let to = f32::from(u8::from(on));
     let at = ui.bounce(id(("chave", label)), to);
     let k = at.clamp(0.0, 1.0);
@@ -440,7 +447,6 @@ fn switch(ui: &mut Ui, y: f32, on: bool, act: Act, label: &str, sub: &str) -> f3
     let x = t.x + 11.0 + (t.w - 22.0) * at.clamp(-0.12, 1.12);
     let ball = r(x - rad - long / 2.0, t.y + 11.0 - rad, 2.0 * rad + long, 2.0 * rad);
     g.rect(ball, rad / ui.skin.look.round().max(0.1), p.muted.mix(p.on_accent, k));
-    y + h
 }
 
 fn rapido(ui: &mut Ui, m: &Model) -> f32 {
@@ -507,165 +513,18 @@ fn rapido(ui: &mut Ui, m: &Model) -> f32 {
     y + 34.0
 }
 
-fn config(ui: &mut Ui, m: &Model) -> f32 {
-    let (g, p, c) = (ui.g, ui.p, &m.cfg);
-    let mut y = title(ui, "Rovy");
-    let soft = ui.bounce(id("rovy"), 0.0);
-    super::mascote::rovy(g, X + g.width("Rovy", txt(18.0).bold()) + 26.0, 30.0, 30.0, p.accent, p.on_accent, soft, 0.0);
-    ui.button(r(X, y, W, 36.0), &tf!("Tema: {}", c.tema.name()), Act::Panel(Panel::Temas), true);
-    y += 44.0;
-    ui.button(r(X, y, W, 36.0), tr("Papéis de parede"), Act::Panel(Panel::Papeis), false);
-    y += 46.0;
-    // cada um com o nome na própria língua: quem caiu no idioma errado acha o seu
-    g.icon('\u{E774}', r(X, y, 20.0, 30.0), 15.0, p.muted);
-    let mut x = X + 28.0;
-    let all = std::iter::once(("", tr("Automático"))).chain(crate::idioma::IDIOMAS.iter().map(|i| (i.0, i.1)));
-    for (code, name) in all {
-        let w = g.width(name, txt(13.0).bold()) + 14.0;
-        ui.button(r(x, y, w, 30.0), name, Act::Idioma(code), c.idioma == code);
-        x += w + 3.0;
-    }
-    y += 42.0;
-    y = switch(
-        ui,
-        y,
-        c.tecla_win,
-        Act::Toggle(Set::WinKey),
-        tr("Tecla Win abre a busca"),
-        tr("Win com outra tecla segue igual"),
-    );
-    y = switch(
-        ui,
-        y,
-        c.alt_tab,
-        Act::Toggle(Set::AltTab),
-        tr("Alt+Tab com busca"),
-        tr("Em tela cheia vale o do Windows"),
-    );
-    y = switch(
-        ui,
-        y,
-        c.esconder_barra_do_windows,
-        Act::Toggle(Set::HideTaskbar),
-        tr("Esconder a barra do Windows"),
-        tr("Ela volta quando o Rovy fecha"),
-    );
-    y = switch(
-        ui,
-        y,
-        c.barra_em_todos_os_monitores,
-        Act::Toggle(Set::AllMonitors),
-        tr("Barra em todos os monitores"),
-        tr("Desligado, fica só no principal"),
-    );
-    y = switch(
-        ui,
-        y,
-        c.nomes_no_centro,
-        Act::Toggle(Set::Names),
-        tr("Nome no centro"),
-        tr("Ao passar o mouse, em vez de embaixo do item"),
-    );
-    y = switch(
-        ui,
-        y,
-        c.musica_na_barra,
-        Act::Toggle(Set::Music),
-        tr("Player na barra"),
-        tr("Entre os apps e o centro, quando há música"),
-    );
-    y = switch(
-        ui,
-        y,
-        c.navegador_no_player,
-        Act::Toggle(Set::Web),
-        tr("Navegador no player"),
-        tr("YouTube e outras abas, além dos apps de música"),
-    );
-    y = switch(ui, y, m.autostart, Act::Toggle(Set::Autostart), tr("Abrir junto com o Windows"), "");
-    y = switch(
-        ui,
-        y,
-        c.letras_de_musica,
-        Act::Toggle(Set::Lyrics),
-        tr("Letra da música"),
-        tr("Envia título e artista ao LRCLIB"),
-    );
-    let on = m.spotify.fase == crate::spotify::Fase::Dentro;
-    let say = if on { tr("Spotify ligado") } else { tr("Ligar o Spotify") };
-    ui.button(r(X, y + 4.0, W, 34.0), say, Act::Panel(Panel::Spotify), false);
-    y += 46.0;
-    y = switch(
-        ui,
-        y,
-        c.ler_notificacoes,
-        Act::Toggle(Set::Notifs),
-        tr("Mensagens e códigos"),
-        tr("Lê notificações, nada sai do PC"),
-    );
-    if let Some(e) = &m.notif_error {
-        y = note(ui, e, y + 4.0) + 6.0;
-    }
-    y += 10.0;
-    g.rect(r(X, y, W, 1.0), 0.0, p.line);
-    y += 12.0;
-    y = field(ui, m, y, Input::City, &c.cidade, tr("Cidade do clima")) + 8.0;
-    let n = c.calendarios.len();
-    let have = match n {
-        0 => String::new(),
-        1 => tr("1 calendário ligado").into(),
-        n => tf!("{} calendários ligados", n),
-    };
-    y = field(ui, m, y, Input::Ics, &have, tr("Endereço ICS da agenda"));
-    if n > 0 {
-        ui.button(r(X, y + 8.0, W, 32.0), tr("Desligar calendários"), Act::IcsDel, false);
-        y += 40.0;
-    }
-    y = note(ui, tr("Google Agenda e Outlook têm um endereço ICS secreto nas configurações do calendário."), y + 8.0)
-        + 14.0;
-    g.rect(r(X, y, W, 1.0), 0.0, p.line);
-    y += 12.0;
-    g.text(tr("Instrumentos na barra"), r(X, y, W, 22.0), txt(14.0).bold(), p.text, Al::L);
-    y += 28.0;
-    let custom = c.personalizados.iter().map(|x| format!("custom:{}", x.nome));
-    let ids = WIDGETS.iter().map(|w| w.0.to_string()).chain(custom);
-    for (i, id) in ids.enumerate() {
-        let on = c.widgets.contains(&id);
-        let name = super::bar::widget_name(&id);
-        let (cx, cy) = (X + (i % 2) as f32 * (W / 2.0), y + (i / 2) as f32 * 32.0);
-        ui.row(
-            r(cx - 6.0, cy, W / 2.0, 30.0),
-            Act::Widget(id),
-            format!("{name}: {}", if on { tr("na barra") } else { tr("fora da barra") }),
-        );
-        g.icon(
-            if on { '\u{E73A}' } else { '\u{E739}' },
-            r(cx, cy, 18.0, 30.0),
-            15.0,
-            if on { p.accent } else { p.muted },
-        );
-        g.text(&name, r(cx + 26.0, cy, W / 2.0 - 36.0, 30.0), txt(13.0), p.text, Al::L);
-    }
-    y += ((WIDGETS.len() + c.personalizados.len()).div_ceil(2)) as f32 * 32.0 + 12.0;
-    let half = (W - 8.0) / 2.0;
-    ui.button(r(X, y, half, 34.0), tr("Abrir config.toml"), Act::ConfigFile, false);
-    ui.button(r(X + half + 8.0, y, half, 34.0), tr("Fechar Rovy"), Act::Quit, false);
-    y + 34.0
-}
-
-/// Cartões com uma miniatura de verdade de cada tema: clicou, trocou.
 /// As cores do vidro, em duas fileiras; a primeira opção segue o papel de parede.
-fn vidro(ui: &mut Ui, m: &Model, y: f32) -> f32 {
+fn vidro(ui: &mut Ui, m: &Model, (x0, y, w): (f32, f32, f32)) -> f32 {
     let (g, p) = (ui.g, ui.p);
     let now = m.cfg.cor_do_vidro.and_then(|i| crate::theme::VIDROS.get(i)).map(|v| tr(v.0));
     let say = now.map_or(tr("Cor do vidro: a do papel").into(), |n| tf!("Cor do vidro: {}", n));
-    g.text(&say, r(X, y, W, 22.0), txt(13.0), p.muted, Al::L);
+    g.text(&say, r(x0, y, w, 22.0), txt(13.0), p.muted, Al::L);
     let (n, gap) = (9, 6.0);
-    let s = (W - gap * (n - 1) as f32) / n as f32;
+    let s = (w - gap * (n - 1) as f32) / n as f32;
     let all = std::iter::once((None, tr("a do papel de parede"), None))
         .chain(crate::theme::VIDROS.iter().enumerate().map(|(i, v)| (Some(i), tr(v.0), Col::hex(v.1))));
     for (k, (pick, name, c)) in all.enumerate() {
-        let rc = r(X + (k % n) as f32 * (s + gap), y + 28.0 + (k / n) as f32 * (28.0 + gap), s, 28.0);
+        let rc = r(x0 + (k % n) as f32 * (s + gap), y + 28.0 + (k / n) as f32 * (28.0 + gap), s, 28.0);
         let hot = ui.hit(rc, Act::Vidro(pick), tf!("Vidro na cor {}", name));
         let (on, heat) = (m.cfg.cor_do_vidro == pick, ui.heat(rc, hot));
         match c {
@@ -683,15 +542,13 @@ fn vidro(ui: &mut Ui, m: &Model, y: f32) -> f32 {
     y + 28.0 + 2.0 * (28.0 + gap) + 10.0
 }
 
-fn temas(ui: &mut Ui, m: &Model, h: f32, scroll: f32) -> f32 {
+/// A cor do vidro, se o tema tem, e os cartões em `cols` colunas. Devolve onde terminam.
+pub fn temas_em(ui: &mut Ui, m: &Model, (x0, y, w): (f32, f32, f32), cols: usize, h: f32, scroll: f32) -> f32 {
     let (g, p) = (ui.g, ui.p);
-    let mut y = title(ui, tr("Temas"));
-    if m.cfg.tema.glass() {
-        y = vidro(ui, m, y);
-    }
-    let (cw, ch) = ((W - 12.0) / 2.0, 92.0);
+    let y = if m.cfg.tema.glass() { vidro(ui, m, (x0, y, w)) } else { y };
+    let (cw, ch) = ((w - 12.0 * (cols - 1) as f32) / cols as f32, 92.0);
     for (i, look) in Look::ALL.into_iter().enumerate() {
-        let (x, cy) = (X + (i % 2) as f32 * (cw + 12.0), y + (i / 2) as f32 * (ch + 32.0));
+        let (x, cy) = (x0 + (i % cols) as f32 * (cw + 12.0), y + (i / cols) as f32 * (ch + 32.0));
         let on = m.cfg.tema == look;
         let hot = ui.hit(r(x, cy, cw, ch + 24.0), Act::Theme(look), tf!("Usar o tema {}", look.name()));
         let card = r(x, cy, cw, ch);
@@ -740,7 +597,14 @@ fn temas(ui: &mut Ui, m: &Model, h: f32, scroll: f32) -> f32 {
             Al::L,
         );
     }
-    y += Look::ALL.len().div_ceil(2) as f32 * (ch + 32.0) + 4.0;
+    y + Look::ALL.len().div_ceil(cols) as f32 * (ch + 32.0)
+}
+
+/// Cartões com uma miniatura de verdade de cada tema: clicou, trocou.
+fn temas(ui: &mut Ui, m: &Model, h: f32, scroll: f32) -> f32 {
+    let (g, p) = (ui.g, ui.p);
+    let y = title(ui, tr("Temas"));
+    let mut y = temas_em(ui, m, (X, y, W), 2, h, scroll) + 4.0;
     ui.button(r(X, y, W, 36.0), tr("Escolher papel de parede"), Act::Panel(Panel::Papeis), true);
     y += 44.0;
     if !m.cfg.papel_original.is_empty() {

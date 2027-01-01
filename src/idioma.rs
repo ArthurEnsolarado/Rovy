@@ -156,6 +156,7 @@ mod tests {
         let mut need = usados();
         assert!(need.len() > 400, "achou os textos do código: {}", need.len());
         need.extend(crate::model::WIDGETS.iter().map(|w| w.1.to_string()));
+        need.extend(crate::model::Aba::ALL.iter().map(|a| a.name().to_string()));
         need.extend(crate::theme::VIDROS.iter().map(|v| v.0.to_string()));
         need.extend(crate::papel::Cat::ALL.iter().map(|c| c.name().to_string()));
         need.extend([crate::papel::BUSCAS, "Outros"].map(String::from));

@@ -856,6 +856,12 @@ impl App {
                     if open { m.dial_h.max(m.dial_to).max(BAR_H) + SLACK } else { BAR_H },
                 )
             }
+            // as configurações são uma janela própria, no meio do que a barra deixa livre
+            K::Panel if self.m.panel == Panel::Config => {
+                let (pw, free) = (ui::ajustes::WIDE.min(w - 16.0), h - BAR_H);
+                let ph = ui::ajustes::TALL.min(free - 24.0);
+                r((w - pw) / 2.0, BAR_H + (free - ph) / 2.0, pw, ph)
+            }
             K::Panel => {
                 let pw = ui::panels::width(&self.m.panel).min(w - 16.0);
                 let x = (self.anchor - pw / 2.0).clamp(8.0, (w - pw - 8.0).max(8.0));
@@ -1513,7 +1519,7 @@ impl App {
                 let _ = self.svc.spotify.send(crate::spotify::Cmd::Olhar(see));
             }
         }
-        let watch = self.live && self.m.panel == Panel::Sistema && self.shown(K::Panel);
+        let watch = self.live && matches!(self.m.panel, Panel::Sistema(_)) && self.shown(K::Panel);
         if sonda::WATCH.swap(watch, Relaxed) != watch && watch {
             sonda::wake();
         }
@@ -1839,7 +1845,7 @@ impl App {
                 if act.slides() {
                     let had = self.m.edit.from;
                     self.slide(k, &act, at.0);
-                    let shift = unsafe { GetKeyState(VK_SHIFT.0 as i32) } < 0;
+                    let shift = self.held(VK_SHIFT);
                     self.m.edit.from = if act == Act::Text && !shift { self.m.edit.at } else { had };
                 }
             }
@@ -1942,7 +1948,7 @@ impl App {
 
     fn hit_at(&self, k: K, at: (f32, f32)) -> Option<&Hit> {
         // o último desenhado está por cima
-        self.s[k.i()].hits.iter().rev().find(|h| h.r.has(at))
+        self.s[k.i()].hits.iter().rev().find(|h| h.has(at))
     }
 
     fn mouse_move(&mut self, k: K, at: (f32, f32)) {
@@ -2258,13 +2264,18 @@ impl App {
         self.edited(k);
     }
 
+    /// A tecla está apertada? Nos testes não vale o teclado de quem está usando o PC.
+    fn held(&self, k: VIRTUAL_KEY) -> bool {
+        self.live && unsafe { GetKeyState(k.0 as i32) } < 0
+    }
+
     fn key(&mut self, k: K, vk: VIRTUAL_KEY) {
-        let shift = unsafe { GetKeyState(VK_SHIFT.0 as i32) } < 0;
+        let shift = self.held(VK_SHIFT);
         if vk == VK_ESCAPE && self.m.input.is_none() {
             self.let_go();
             return self.dismiss();
         }
-        let ctrl = unsafe { GetKeyState(VK_CONTROL.0 as i32) } < 0;
+        let ctrl = self.held(VK_CONTROL);
         // na busca vazia, as setas andam pela grade de apps
         if (k != K::Search || !self.m.search.q.is_empty())
             && let Some((buf, edit)) = self.field(k)
@@ -2334,12 +2345,17 @@ impl App {
                             (Some(i), true) => (i + n - 1) % n,
                         };
                         let rc = s.hits[i].r;
-                        let view = s.to.h;
+                        let fixed = self.m.panel == Panel::Config;
+                        // nas configurações, a lateral e o rodapé não rolam, e cobrem o que rola
+                        let (top, view) =
+                            if fixed { (ui::ajustes::TOP, s.to.h - ui::ajustes::FOOT) } else { (0.0, s.to.h) };
+                        let still = fixed && s.hits[i].see == ui::ALL_SEEN;
                         let photo = matches!(s.hits[i].act, Act::WallUse(_));
-                        if rc.y < if photo { 190.0 } else { 8.0 } {
+                        if still {
+                        } else if rc.y < if photo { 190.0 } else { top + 8.0 } {
                             // a galeria tem um cabeçalho parado por cima
-                            let head = if self.m.panel == Panel::Papeis { 200.0 } else { 60.0 };
-                            self.scroll = self.scroll_at + rc.y - head;
+                            let head = if self.m.panel == Panel::Papeis { 200.0 } else { top.max(44.0) + 16.0 };
+                            self.scroll = (self.scroll_at + rc.y - head).max(0.0);
                         } else if rc.bottom() > view - 8.0 {
                             self.scroll = self.scroll_at + rc.bottom() - view + 24.0;
                         }
@@ -2747,6 +2763,14 @@ impl App {
                 self.load_walls(true);
             }
         }
+        // a página de uma peça já abre com quem mais usa essa peça em cima
+        let by = match p {
+            Panel::Sistema(Parte::Cpu) => Some(Sort::Cpu),
+            Panel::Sistema(Parte::Mem) => Some(Sort::Mem),
+            Panel::Sistema(Parte::Gpu) => Some(Sort::Gpu),
+            _ => None,
+        };
+        by.into_iter().for_each(|by| self.sort_procs(by));
         self.m.panel = p;
         self.m.proc_open = None;
         if self.shown(K::Panel) {
@@ -2765,6 +2789,13 @@ impl App {
         self.shut_dials();
         self.take_focus(K::Panel);
         self.check_fullscreen();
+    }
+
+    fn sort_procs(&mut self, by: Sort) {
+        self.m.proc_sort = by;
+        sonda::SORT.store(by as u8, Relaxed);
+        self.m.sys.procs.sort_by(|a, b| by.cmp(a, b));
+        sonda::wake();
     }
 
     /// Só uma coisa aberta por vez. Com o mouse ainda na pílula, ela não reabre sozinha.
@@ -2866,7 +2897,7 @@ impl App {
         self.place_of(K::Bar(self.at), &Act::Icon(h, id)).map_or(self.screen().0, |r| r.x + r.w / 2.0)
     }
 
-    /// Onde está o botão usado. CPU, memória e rede abrem o mesmo painel: vale o que está sob o
+    /// Onde está o botão usado. Mais de um pode abrir o mesmo painel: vale o que está sob o
     /// mouse, ou com o foco do teclado, e não o primeiro da lista.
     fn place_of(&self, k: K, a: &Act) -> Option<R> {
         let s = &self.s[k.i()];
@@ -2934,6 +2965,14 @@ impl App {
                 self.set_dial(n, true);
                 self.pin_down(k);
             }
+            // a página em que já se está
+            Act::Panel(p) if k == K::Panel && self.m.panel == p => {}
+            Act::Aba(x) => {
+                self.commit_input(false);
+                (self.m.aba, self.scroll, self.scroll_at) = (x, 0.0, 0.0);
+                self.dirty(K::Panel);
+            }
+            Act::Fechar => self.dismiss(),
             Act::Panel(p) => {
                 let x = match k {
                     K::Dial(_) => self.screen().0 / 2.0,
@@ -2994,12 +3033,7 @@ impl App {
                     self.media_ask = Some((m.playing, Instant::now()));
                 }
             }
-            Act::ProcSort(by) => {
-                self.m.proc_sort = by;
-                sonda::SORT.store(by as u8, Relaxed);
-                self.m.sys.procs.sort_by(|a, b| by.cmp(a, b));
-                sonda::wake();
-            }
+            Act::ProcSort(by) => self.sort_procs(by),
             Act::MusicMute => {
                 if let Some((v, mute)) = self.m.music_vol {
                     self.set_music(v, !mute);
@@ -4222,7 +4256,7 @@ impl App {
                     s.procs.sort_by_key(at);
                 }
                 self.m.sys = s;
-                if self.shown(K::Panel) && self.m.panel == Panel::Sistema {
+                if self.shown(K::Panel) && matches!(self.m.panel, Panel::Sistema(_)) {
                     self.want_icons(
                         self.m.sys.procs.iter().map(|p| p.key.clone()).filter(|k| !k.is_empty()).collect::<Vec<_>>(),
                     );
@@ -4279,7 +4313,7 @@ impl App {
                     std::thread::spawn(move || caixa::keep(&line)); // o disco pode ser quem está travado
                 }
                 self.m.hitch = Some(h);
-                if self.m.panel == Panel::Sistema {
+                if matches!(self.m.panel, Panel::Sistema(_)) {
                     self.dirty(K::Panel);
                 }
             }
@@ -5064,6 +5098,11 @@ pub fn selftest(a: &mut App) -> Vec<String> {
     run(a, 300);
     a.dismiss();
 
+    // um Ctrl preso no teclado de verdade, de quem está usando o PC, não entra no teste
+    let mut keys = [0u8; 256];
+    keys[VK_CONTROL.0 as usize] = 0x80;
+    let held = unsafe { SetKeyboardState(&keys) }.is_ok() && unsafe { GetKeyState(VK_CONTROL.0 as i32) } < 0;
+    check(held, "o teste segura o Ctrl");
     a.toggle_search();
     write(a, K::Search, "tarefa comprar pão");
     press(a, K::Search, VK_RETURN);
@@ -5097,7 +5136,7 @@ pub fn selftest(a: &mut App) -> Vec<String> {
     for p in [
         Panel::Agenda,
         Panel::Clima,
-        Panel::Sistema,
+        Panel::Sistema(Parte::Tudo),
         Panel::Tarefas,
         Panel::Foco,
         Panel::Tela,
@@ -5410,11 +5449,12 @@ pub fn selftest(a: &mut App) -> Vec<String> {
     run(a, 1800);
     check(!a.quit && a.s.iter().all(|s| s.t.is_some()), "a placa volta e tudo volta a desenhar");
 
-    // CPU, memória e rede abrem o mesmo painel: cada uma embaixo de si
+    // CPU, memória e rede: cada uma abre a própria página, embaixo de si
     let twins = |a: &App| -> Vec<R> {
-        a.s[0].hits.iter().filter(|h| h.act == Act::Panel(Panel::Sistema)).map(|h| h.r).collect()
+        a.s[0].hits.iter().filter(|h| matches!(h.act, Act::Panel(Panel::Sistema(_)))).map(|h| h.r).collect()
     };
     check(twins(a).len() > 1, "mais de uma pílula abre o painel do sistema");
+    let mut pages = vec![];
     for i in 0..twins(a).len() {
         // lida na hora do clique: a da rede muda de largura com a velocidade e empurra as outras
         let Some(rc) = twins(a).get(i).copied() else { break };
@@ -5425,14 +5465,54 @@ pub fn selftest(a: &mut App) -> Vec<String> {
         a.on(h, WM_LBUTTONUP, 0, l);
         run(a, 60);
         check(a.shown(K::Panel) && (a.anchor - x).abs() < 1.0, "o painel abre embaixo da pílula clicada");
+        check(!pages.contains(&a.m.panel), "e cada pílula abre uma página diferente");
+        pages.push(a.m.panel.clone());
         a.dismiss();
         run(a, 400);
     }
+    a.open_panel(Panel::Sistema(Parte::Cpu), 900.0);
+    run(a, 400);
+    let moved = click(a, K::Panel, &Act::Panel(Panel::Sistema(Parte::Mem)));
+    check(moved && a.m.panel == Panel::Sistema(Parte::Mem), "as abas trocam de página sem fechar");
+    check(a.m.proc_sort == Sort::Mem, "e a de memória põe na frente quem mais usa memória");
+    run(a, 400);
+    check(click(a, K::Panel, &Act::Panel(Panel::Sistema(Parte::Mem))) && a.shown(K::Panel), "a própria aba não fecha");
+    a.act(K::Panel, Act::ProcSort(Sort::Cpu));
+    a.dismiss();
+    run(a, 300);
+    // as configurações são uma janela no meio da tela, com rodapé que não rola
+    a.open_panel(Panel::Config, 1800.0);
+    run(a, 700);
+    let (to, (w, h)) = (a.s[2].to, a.screen());
+    let mid = (to.x + to.w / 2.0 - w / 2.0).abs() < 1.0 && to.y > BAR_H && to.bottom() < h;
+    check(mid, "as configurações abrem no meio da tela");
+    for x in Aba::ALL {
+        check(click(a, K::Panel, &Act::Aba(x)) && a.m.aba == x && a.shown(K::Panel), "cada seção abre");
+        run(a, 60);
+        // pelo teclado chega-se a tudo, e o que tem o foco nunca fica embaixo do rodapé
+        let (n, mut ok) = (a.s[2].hits.len(), true);
+        for _ in 0..n {
+            press(a, K::Panel, VK_TAB);
+            a.scroll_at = a.scroll;
+            a.dirty(K::Panel);
+            run(a, 20);
+            let Some(h) = a.s[2].focus.and_then(|i| a.s[2].hits.get(i)) else { continue };
+            ok &= h.r.y >= h.see.0 - 1.0 && h.r.y + h.r.h.min(36.0) <= h.see.1 + 1.0;
+        }
+        check(ok, "e o teclado alcança tudo à vista");
+    }
+    a.act(K::Panel, Act::Aba(Aba::Aparencia));
+    run(a, 60);
+    let y = a.s[2].to.h - ui::ajustes::FOOT + 3.0;
+    let under = a.s[2].hits.iter().any(|h| h.r.has((500.0, y)));
+    check(under && a.hit_at(K::Panel, (500.0, y)).is_none(), "o que rola por baixo do rodapé não recebe clique");
+    check(click(a, K::Panel, &Act::Fechar) && !a.shown(K::Panel), "e o X fecha");
+    run(a, 300);
     // encerrar um programa pede confirmação, e o do Windows nem oferece
     let old = std::mem::take(&mut a.m.sys.procs);
     let q = |n: &str, exe: &str| Proc { name: n.into(), exe: exe.into(), ..Default::default() };
     a.m.sys.procs = vec![q("Jogo", "C:\\Jogos\\jogo.exe"), q("Sistema", "C:\\Windows\\explorer.exe")];
-    a.open_panel(Panel::Sistema, 900.0);
+    a.open_panel(Panel::Sistema(Parte::Tudo), 900.0);
     run(a, 400);
     let kill = |n: &str| Act::ProcKill(n.into());
     let find = |a: &App, x: &Act| a.s[2].hits.iter().any(|h| h.act == *x);
@@ -5735,7 +5815,7 @@ fn usability(a: &mut App, check: &mut dyn FnMut(bool, &str)) {
     a.dismiss();
     a.ix.near = Default::default();
     // a lista de programas troca de ordem no clique da coluna
-    a.act(bar, Act::Panel(Panel::Sistema));
+    a.act(bar, Act::Panel(Panel::Sistema(Parte::Tudo)));
     run(a, 400);
     let first = |a: &App| a.m.sys.procs.first().map(|p| p.name.clone()).unwrap_or_default();
     let mut s = a.m.sys.clone();

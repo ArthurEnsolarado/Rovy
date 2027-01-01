@@ -100,6 +100,8 @@ fn hostile(z: &mut Rnd) -> Msg {
         0 => Msg::Sys(Sys {
             cpu: z.f(),
             cpu_hist: (0..z.n(80)).map(|_| z.f()).collect(),
+            mem_hist: (0..z.n(80)).map(|_| z.f()).collect(),
+            net_hist: (0..z.n(80)).map(|_| z.f()).collect(),
             mem_used: u64::MAX,
             mem_total: [0, 1, u64::MAX][z.n(3)],
             disk_free: u64::MAX,
@@ -396,8 +398,12 @@ pub fn run(a: &mut App) -> Vec<String> {
                             Panel::Agenda,
                             Panel::Custom(z.n(3)),
                             Panel::Clima,
+                            Panel::Sistema(
+                                [Parte::Tudo, Parte::Cpu, Parte::Mem, Parte::Gpu, Parte::Disco, Parte::Rede][z.n(6)],
+                            ),
                         ];
-                        a.open_panel(ps[z.n(6)].clone(), z.f());
+                        a.m.aba = Aba::ALL[z.n(6)];
+                        a.open_panel(ps[z.n(7)].clone(), z.f());
                     }
                     12 => {
                         let mut m = hostile(z);

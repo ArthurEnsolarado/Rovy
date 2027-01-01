@@ -4,6 +4,7 @@
 //! números são Bahnschrift e toda quantidade (dia, música, volume, CPU, timer) usa a
 //! mesma régua de tracinhos.
 
+pub mod ajustes;
 pub mod bar;
 pub mod dial;
 pub mod gallery;
@@ -64,6 +65,10 @@ pub enum Act {
     Launcher,
     App(usize),
     Panel(Panel),
+    /// Uma seção das configurações.
+    Aba(Aba),
+    /// Fecha o que está aberto.
+    Fechar,
     Media(MediaCmd),
     Spotify(crate::spotify::Cmd),
     /// Dispensa o convite do Spotify.
@@ -182,6 +187,14 @@ pub struct Hit {
     pub r: R,
     pub act: Act,
     pub name: String,
+    /// De onde até onde, na altura, ele aparece: o que rola por baixo de um rodapé não vale clique.
+    pub see: (f32, f32),
+}
+
+impl Hit {
+    pub fn has(&self, m: (f32, f32)) -> bool {
+        self.r.has(m) && m.1 >= self.see.0 && m.1 < self.see.1
+    }
 }
 
 /// Valores em transição de uma janela: quem desenha pede "indo para X" e recebe onde está
@@ -330,8 +343,11 @@ pub struct Ui<'a> {
     pub at: (f32, f32),
     pub screen: (f32, f32),
     dy: f32,
+    /// A faixa em que o que for desenhado agora aparece.
+    pub see: (f32, f32),
 }
 
+pub const ALL_SEEN: (f32, f32) = (f32::NEG_INFINITY, f32::INFINITY);
 const WHITE: Col = Col { r: 1.0, g: 1.0, b: 1.0, a: 1.0 };
 const BLACK: Col = Col { r: 0.0, g: 0.0, b: 0.0, a: 1.0 };
 fn a(c: Col, a: f32) -> Col {
@@ -366,6 +382,7 @@ impl<'a> Ui<'a> {
             at: (0.0, 0.0),
             screen: (1920.0, 1080.0),
             dy: 0.0,
+            see: ALL_SEEN,
         }
     }
 
@@ -620,8 +637,10 @@ impl<'a> Ui<'a> {
     /// Registra uma área clicável. Devolve se o mouse está nela.
     pub fn hit(&mut self, rc: R, act: Act, name: impl Into<String>) -> bool {
         let r = R { y: rc.y + self.dy, ..rc };
-        self.hits.push(Hit { r, act, name: name.into() });
-        self.mouse.is_some_and(|m| r.has(m))
+        let hit = Hit { r, act, name: name.into(), see: self.see };
+        let hot = self.mouse.is_some_and(|m| hit.has(m));
+        self.hits.push(hit);
+        hot
     }
 
     /// Fração que caminha até `to`; na primeira vez parte de `start`.

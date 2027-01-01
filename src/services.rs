@@ -264,9 +264,13 @@ fn sys(out: Out) {
                         let (di, dt) = (idle.wrapping_sub(hist.0), total.wrapping_sub(hist.1));
                         if hist.1 > 0 && dt > 0 {
                             s.cpu_hist.push_back((1.0 - di as f32 / dt as f32).clamp(0.0, 1.0));
+                            s.mem_hist.push_back((s.mem_used as f64 / s.mem_total.max(1) as f64) as f32);
+                            s.net_hist.push_back(s.down as f32);
                         }
-                        if s.cpu_hist.len() > 60 {
-                            s.cpu_hist.pop_front();
+                        for h in [&mut s.cpu_hist, &mut s.mem_hist, &mut s.net_hist] {
+                            if h.len() > 60 {
+                                h.pop_front();
+                            }
                         }
                         hist = (idle, total, Instant::now());
                     }

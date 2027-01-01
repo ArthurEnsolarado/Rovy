@@ -103,6 +103,8 @@ fn model(look: Look, bg: &Img) -> Model {
     m.sys = Sys {
         cpu: 0.27,
         cpu_hist: (0..60).map(|i| 0.22 + 0.16 * (i as f32 * 0.35).sin() + 0.1 * (i as f32 * 1.3).cos()).collect(),
+        mem_hist: (0..60).map(|i| 0.52 + 0.05 * (i as f32 / 60.0) + 0.01 * (i as f32 * 0.9).sin()).collect(),
+        net_hist: (0..60).map(|i| 3e6 * (0.5 + 0.5 * (i as f32 * 0.21).sin()).powi(3)).collect(),
         mem_used: 9_800_000_000,
         mem_total: 17_100_000_000,
         disk_free: 212_000_000_000,
@@ -323,8 +325,8 @@ pub fn render(dir: &str) -> Result<()> {
             h
         };
         for (file, set) in [
-            ("3-paineis", [Panel::Agenda, Panel::Clima, Panel::Sistema, Panel::Rapido]),
-            ("4-paineis", [Panel::Temas, Panel::Tela, Panel::Config, Panel::Tarefas]),
+            ("3-paineis", [Panel::Agenda, Panel::Clima, Panel::Foco, Panel::Rapido]),
+            ("4-paineis", [Panel::Temas, Panel::Tela, Panel::Relogios, Panel::Tarefas]),
         ] {
             let ms: Vec<Model> = set
                 .into_iter()
@@ -346,6 +348,35 @@ pub fn render(dir: &str) -> Result<()> {
                 })
                 .collect();
             shot(&g, &m, &bg, 0.0, extra, &name(file))?;
+        }
+
+        // as configurações, seção por seção, e as páginas do sistema
+        for (i, aba) in Aba::ALL.into_iter().enumerate() {
+            let mut x = model(look, &bg);
+            (x.panel, x.aba) = (Panel::Config, aba);
+            let (w, h) = (ui::ajustes::WIDE, ui::ajustes::TALL);
+            let d: Draw = Box::new(|ui| {
+                ui::panels::draw(ui, &x, h, 0.0);
+            });
+            let at = ((W - w) / 2.0, BAR_H + (H - BAR_H - h) / 2.0, d);
+            shot(&g, &m, &bg, 0.0, vec![at], &name(&format!("d-ajustes-{i}")))?;
+        }
+        for (n, set) in
+            [[Parte::Cpu, Parte::Mem, Parte::Rede], [Parte::Gpu, Parte::Disco, Parte::Tudo]].into_iter().enumerate()
+        {
+            let ms = set.map(|q| {
+                let mut x = model(look, &bg);
+                x.panel = Panel::Sistema(q);
+                x
+            });
+            let extra = ms.iter().enumerate().map(|(i, x)| {
+                let h = height(x).min(H - BAR_H - 16.0);
+                let d: Draw = Box::new(move |ui: &mut Ui| {
+                    ui::panels::draw(ui, x, h, 0.0);
+                });
+                (40.0 + i as f32 * 480.0, BAR_H + 4.0, d)
+            });
+            shot(&g, &m, &bg, 0.0, extra.collect(), &name(&format!("e-sistema-{n}")))?;
         }
 
         // bandeja aberta e, à esquerda, o que aparece ao parar o mouse num app

@@ -17,7 +17,9 @@ pub fn draw(ui: &mut Ui, m: &Model, h: f32, scroll: f32) -> f32 {
     // título, busca e categorias ficam parados; só as fotos passam, e nunca por cima deles
     let (mut top, mut end) = (0.0, 0.0);
     ui.scrolled(-scroll, |ui| top = head(ui, m));
+    let see = std::mem::replace(&mut ui.see, (top, f32::INFINITY));
     g.clip(r(0.0, top + scroll, GALLERY_W, 1e6), || end = photos(ui, m, h, scroll, top));
+    ui.see = see;
     let line = (scroll / 24.0).clamp(0.0, 1.0);
     if line > 0.0 {
         g.fade(line, || g.rect(r(X, top + scroll - 1.0, W, 1.0), 0.0, p.line));
@@ -26,7 +28,7 @@ pub fn draw(ui: &mut Ui, m: &Model, h: f32, scroll: f32) -> f32 {
 }
 
 /// Uma fileira de escolhas coladas, com o destaque que desliza. Devolve a largura.
-fn tabs(ui: &mut Ui, x: f32, y: f32, key: &str, all: Vec<(String, bool, Act, String)>) -> f32 {
+pub fn tabs(ui: &mut Ui, x: f32, y: f32, key: &str, all: Vec<(String, bool, Act, String)>) -> f32 {
     let (g, p, sty) = (ui.g, ui.p, txt(13.0).bold());
     let size = |t: &str| (g.width(t, sty) + 26.0).max(40.0);
     let w = all.iter().map(|a| size(&a.0)).sum::<f32>() + 6.0;

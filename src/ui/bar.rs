@@ -87,7 +87,7 @@ pub fn gauge(m: &Model, id: &str) -> Option<Gauge> {
         slot: String::new(),
         ruler: None,
         name: widget_name(id),
-        panel: Panel::Sistema,
+        panel: Panel::Sistema(Parte::Tudo),
         alert: false,
     };
     let s = &m.sys;
@@ -95,21 +95,25 @@ pub fn gauge(m: &Model, id: &str) -> Option<Gauge> {
     match id {
         "papeis" => (g.icon, g.panel) = (Some('\u{EB9F}'), Panel::Papeis),
         "cpu" => {
+            g.panel = Panel::Sistema(Parte::Cpu);
             (g.text, g.ruler) = (format!("CPU {}", pct(s.cpu)), Some(s.cpu));
             (g.icon, g.slot) = (Some(CHIP), "CPU 100%".into());
             g.alert = s.cpu > 0.9;
         }
         "memoria" => {
+            g.panel = Panel::Sistema(Parte::Mem);
             let f = ratio(s.mem_used, s.mem_total);
             (g.text, g.ruler) = (format!("RAM {}", pct(f)), Some(f));
             (g.icon, g.slot) = (Some(CARD), "RAM 100%".into());
             g.alert = f > 0.9;
         }
         "rede" => {
+            g.panel = Panel::Sistema(Parte::Rede);
             (g.icon, g.text) = (Some('\u{E896}'), format!("{}/s", bytes(s.down)));
             g.slot = "88,8\u{A0}MB/s".into();
         }
         "disco" => {
+            g.panel = Panel::Sistema(Parte::Disco);
             (g.icon, g.text) = (Some('\u{EDA2}'), tf!("{} livres", bytes(s.disk_free)));
             g.alert = s.disk_total > 0 && ratio(s.disk_free, s.disk_total) < 0.05;
         }

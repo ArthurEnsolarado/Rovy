@@ -65,30 +65,167 @@ fn verdict(m: &Model) -> (String, bool) {
     (tr("Nada no limite agora.").into(), false)
 }
 
-pub fn draw(ui: &mut Ui, m: &Model) -> f32 {
+/// Barrinhas dos últimos 2 minutos, da mais velha para a de agora. Cada valor vai de 0 a 1.
+fn graph(ui: &Ui, y: f32, h: f32, hist: impl ExactSizeIterator<Item = f32>) -> f32 {
+    let (g, p) = (ui.g, ui.p);
+    g.rect(r(X, y, W, 1.0), 0.0, p.line);
+    let (n, step) = (hist.len(), W / 60.0);
+    let bar = |i: usize, t: f32, c: Col| g.rect(r(X + i as f32 * step, y + h + 1.0 - t, step - 2.5, t), 0.0, c);
+    (0..60usize.saturating_sub(n)).for_each(|i| bar(i, 2.0, p.line));
+    for (i, v) in hist.skip(n.saturating_sub(60)).enumerate() {
+        bar(i + 60usize.saturating_sub(n), 2.0 + v.clamp(0.0, 1.0) * (h - 2.0), p.accent);
+    }
+    y + h + 7.0
+}
+
+/// Números lado a lado, cada um com o que é embaixo.
+fn facts(ui: &Ui, y: f32, all: &[(String, &str)]) -> f32 {
+    let (g, p) = (ui.g, ui.p);
+    let w = W / all.len().max(1) as f32;
+    for (i, (v, name)) in all.iter().enumerate() {
+        let x = X + i as f32 * w;
+        g.text(v, r(x, y, w - 8.0, 28.0), dial(19.0), p.text, Al::L);
+        g.text(name, r(x, y + 27.0, w - 8.0, 20.0), txt(13.0), p.muted, Al::L);
+    }
+    y + 62.0
+}
+
+fn ghz(v: f32) -> String {
+    format!("{v:.1} GHz").replace('.', crate::idioma::ponto())
+}
+
+pub fn draw(ui: &mut Ui, m: &Model, part: Parte) -> f32 {
     let (g, p, s) = (ui.g, ui.p, &m.sys);
-    let (h, live) = (&s.hard, s.live.as_ref());
     g.text(tr("Sistema"), r(X, 16.0, W - 170.0, 26.0), txt(18.0).bold(), p.text, Al::L);
     let bw = g.width(tr("Abrir Gerenciador"), txt(13.0).bold()) + 22.0;
     ui.button(r(X + W - bw, 14.0, bw, 30.0), tr("Abrir Gerenciador"), Act::Manager, false);
+    let all = [
+        (Parte::Tudo, tr("Tudo")),
+        (Parte::Cpu, "CPU"),
+        (Parte::Mem, "RAM"),
+        (Parte::Gpu, tr("Vídeo")),
+        (Parte::Disco, tr("Disco")),
+        (Parte::Rede, tr("Rede")),
+    ];
+    let all = all.map(|(k, t)| (t.to_string(), k == part, Act::Panel(Panel::Sistema(k)), t.to_string()));
+    super::gallery::tabs(ui, X, 54.0, "partes", all.into());
+    let y = 102.0;
+    match part {
+        Parte::Tudo => tudo(ui, m, y),
+        Parte::Cpu => cpu(ui, m, y),
+        Parte::Mem => mem(ui, m, y),
+        Parte::Gpu => gpu(ui, m, y),
+        Parte::Disco => {
+            let y = disco(ui, m, y);
+            let busy = s.live.as_ref().and_then(|l| l.busy).map_or("…".into(), pct);
+            let rate = |f: fn(&Live) -> u64| s.live.as_ref().map_or("…".into(), |l| format!("{}/s", bytes(f(l))));
+            let all = [(rate(|l| l.read), tr("lendo")), (rate(|l| l.write), tr("gravando")), (busy, tr("ocupado"))];
+            let y = facts(ui, y, &all);
+            ui.button(r(X, y, W, 34.0), tr("O que ocupa espaço"), Act::Open("ms-settings:storagesense"), false);
+            y + 34.0
+        }
+        Parte::Rede => rede(ui, m, y),
+    }
+}
+
+fn cpu(ui: &mut Ui, m: &Model, y: f32) -> f32 {
+    let s = &m.sys;
+    let k = Part {
+        what: tr("Processador"),
+        model: &s.hard.cpu,
+        value: pct(s.cpu),
+        means: tr("em uso"),
+        alert: s.cpu > 0.9,
+    };
+    let y = head(ui, y, k);
+    let y = graph(ui, y, 96.0, s.cpu_hist.iter().copied());
+    let y = foot(ui, y, "", tr("últimos 2 minutos"));
+    let speed = s.live.as_ref().filter(|l| l.ghz > 0.0).map_or("…".into(), |l| ghz(l.ghz));
+    let all = [
+        (speed, tr("velocidade")),
+        (s.hard.cores.to_string(), tr("núcleos")),
+        (s.hard.threads.to_string(), "threads"),
+        (s.count.to_string(), tr("processos")),
+    ];
+    let y = facts(ui, y, &all);
+    programs(ui, m, y)
+}
+
+fn mem(ui: &mut Ui, m: &Model, y: f32) -> f32 {
+    let s = &m.sys;
+    let f = ratio(s.mem_used, s.mem_total);
+    let model = format!("{} {}", bytes(s.mem_total), s.hard.ram);
+    let k = Part { what: tr("Memória RAM"), model: model.trim(), value: pct(f), means: tr("em uso"), alert: f > 0.9 };
+    let y = head(ui, y, k);
+    let y = graph(ui, y, 96.0, s.mem_hist.iter().copied());
+    let y = foot(ui, y, "", tr("últimos 2 minutos"));
+    let free = s.mem_total.saturating_sub(s.mem_used);
+    let y = facts(
+        ui,
+        y,
+        &[(bytes(s.mem_used), tr("em uso")), (bytes(free), tr("livres")), (bytes(s.commit.0), tr("confirmada"))],
+    );
+    programs(ui, m, y)
+}
+
+fn gpu(ui: &mut Ui, m: &Model, y: f32) -> f32 {
+    let (s, p) = (&m.sys, ui.p);
+    let v = s.live.as_ref().and_then(|l| l.video.as_ref());
+    let value = v.map_or("…".into(), |v| pct(v.load));
+    let k = Part { what: tr("Placa de vídeo"), model: &s.hard.gpu, value, means: tr("em uso"), alert: false };
+    let y = head(ui, y, k);
+    ui.ruler(r(X, y, W, 10.0), v.map_or(0.0, |v| v.load), 61, p.accent);
+    let mut all =
+        vec![(v.map_or("…".into(), |v| bytes(v.used)), tr("memória usada")), (bytes(s.hard.vram), tr("memória total"))];
+    all.extend(v.and_then(|v| v.temp).map(|t| (format!("{t:.0} °C"), tr("temperatura"))));
+    let y = facts(ui, y + 24.0, &all);
+    programs(ui, m, y)
+}
+
+fn rede(ui: &mut Ui, m: &Model, y: f32) -> f32 {
+    let s = &m.sys;
+    let model = m.links.net.as_deref().unwrap_or(tr("Sem conexão"));
+    let k =
+        Part { what: tr("Rede"), model, value: format!("{}/s", bytes(s.down)), means: tr("baixando"), alert: false };
+    let y = head(ui, y, k);
+    // a altura toda é o pico; parada, a rede não vira um gráfico cheio de ruído
+    let peak = s.net_hist.iter().copied().fold(0.0, f32::max);
+    let y = graph(ui, y, 96.0, s.net_hist.iter().map(|v| v / peak.max(100_000.0)));
+    let y = foot(ui, y, &tf!("Pico de {}/s", bytes(peak as u64)), tr("últimos 2 minutos"));
+    let y = facts(
+        ui,
+        y,
+        &[(format!("{}/s", bytes(s.down)), tr("baixando")), (format!("{}/s", bytes(s.up)), tr("enviando"))],
+    );
+    ui.button(r(X, y, W, 34.0), tr("Configurações de rede"), Act::Open("ms-settings:network"), false);
+    y + 34.0
+}
+
+fn disco(ui: &Ui, m: &Model, y: f32) -> f32 {
+    let (s, p) = (&m.sys, ui.p);
+    let f = ratio(s.disk_total.saturating_sub(s.disk_free), s.disk_total);
+    let k = Part { what: tr("Disco C:"), model: &s.hard.disk, value: pct(f), means: tr("cheio"), alert: f > 0.95 };
+    let y = head(ui, y, k);
+    ui.ruler(r(X, y, W, 10.0), f, 61, if f > 0.95 { p.alert } else { p.accent });
+    let b = s.live.as_ref().map(|l| tf!("Lendo {}/s, gravando {}/s", bytes(l.read), bytes(l.write)));
+    let a = tf!("{} livres de {}", bytes(s.disk_free), bytes(s.disk_total));
+    let b = b.filter(|_| m.panel == Panel::Sistema(Parte::Tudo)); // na página do disco ele tem lugar próprio
+    foot(ui, y + 15.0, &a, &b.unwrap_or_default())
+}
+
+fn tudo(ui: &mut Ui, m: &Model, mut y: f32) -> f32 {
+    let (g, p, s) = (ui.g, ui.p, &m.sys);
+    let (h, live) = (&s.hard, s.live.as_ref());
     let (say, bad) = verdict(m);
-    let mut y = 48.0;
     y += g.para(&say, X, y, W, txt(13.0), if bad { p.alert } else { p.muted }) + 14.0;
 
     let k = Part { what: tr("Processador"), model: &h.cpu, value: pct(s.cpu), means: tr("em uso"), alert: s.cpu > 0.9 };
     y = head(ui, y, k);
     // a altura toda é 100%: dá para ler o gráfico sem adivinhar a escala
-    g.rect(r(X, y, W, 1.0), 0.0, p.line);
-    for i in 0..60 {
-        let v = (i + s.cpu_hist.len()).checked_sub(60).and_then(|k| s.cpu_hist.get(k)).copied();
-        let t = v.map_or(2.0, |v| 2.0 + v.clamp(0.0, 1.0) * 40.0);
-        let c = if v.is_some() { p.accent } else { p.line };
-        g.rect(r(X + i as f32 * (W / 60.0), y + 43.0 - t, W / 60.0 - 2.5, t), 0.0, c);
-    }
-    y += 49.0;
+    y = graph(ui, y, 42.0, s.cpu_hist.iter().copied());
     let mut a = vec![];
     if let Some(l) = live.filter(|l| l.ghz > 0.0) {
-        a.push(format!("{:.1} GHz", l.ghz).replace('.', crate::idioma::ponto()));
+        a.push(ghz(l.ghz));
     }
     if h.cores > 0 {
         a.push(tf!("{} núcleos, {} threads", h.cores, h.threads));
@@ -116,13 +253,7 @@ pub fn draw(ui: &mut Ui, m: &Model) -> f32 {
         y = foot(ui, y + 15.0, &a.unwrap_or_default(), &b.unwrap_or_default());
     }
 
-    let f = ratio(s.disk_total.saturating_sub(s.disk_free), s.disk_total);
-    let k = Part { what: tr("Disco C:"), model: &h.disk, value: pct(f), means: tr("cheio"), alert: f > 0.95 };
-    y = head(ui, y, k);
-    ui.ruler(r(X, y, W, 10.0), f, 61, if f > 0.95 { p.alert } else { p.accent });
-    let b = live.map(|l| tf!("Lendo {}/s, gravando {}/s", bytes(l.read), bytes(l.write)));
-    let a = tf!("{} livres de {}", bytes(s.disk_free), bytes(s.disk_total));
-    y = foot(ui, y + 15.0, &a, &b.unwrap_or_default());
+    y = disco(ui, m, y);
 
     g.text(tr("Rede"), r(X, y, 80.0, 22.0), txt(13.0), p.muted, Al::L);
     let net = tf!("Baixando {}/s, enviando {}/s", bytes(s.down), bytes(s.up));

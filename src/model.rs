@@ -373,6 +373,9 @@ impl State {
 pub struct Sys {
     pub cpu: f32,
     pub cpu_hist: VecDeque<f32>,
+    /// Fração da memória em uso e bytes baixados por segundo, no mesmo passo.
+    pub mem_hist: VecDeque<f32>,
+    pub net_hist: VecDeque<f32>,
     pub mem_used: u64,
     pub mem_total: u64,
     pub disk_free: u64,
@@ -626,11 +629,59 @@ pub enum Input {
     Vivo,
 }
 
+/// As páginas do painel do sistema: cada pílula da barra abre a sua.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum Parte {
+    #[default]
+    Tudo,
+    Cpu,
+    Mem,
+    Gpu,
+    Disco,
+    Rede,
+}
+
+/// As seções da janela de configurações.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum Aba {
+    #[default]
+    Aparencia,
+    Barra,
+    Teclas,
+    Musica,
+    Clima,
+    Geral,
+}
+
+impl Aba {
+    pub const ALL: [Aba; 6] = [Aba::Aparencia, Aba::Barra, Aba::Teclas, Aba::Musica, Aba::Clima, Aba::Geral];
+    pub fn name(self) -> &'static str {
+        match self {
+            Aba::Aparencia => "Aparência",
+            Aba::Barra => "Barra",
+            Aba::Teclas => "Teclado",
+            Aba::Musica => "Música",
+            Aba::Clima => "Clima e agenda",
+            Aba::Geral => "Geral",
+        }
+    }
+    pub fn icon(self) -> char {
+        match self {
+            Aba::Aparencia => '\u{E790}',
+            Aba::Barra => '\u{E90E}',
+            Aba::Teclas => '\u{E765}',
+            Aba::Musica => '\u{E8D6}',
+            Aba::Clima => '\u{E787}',
+            Aba::Geral => '\u{E713}',
+        }
+    }
+}
+
 #[derive(Clone, PartialEq, Debug)]
 pub enum Panel {
     Agenda,
     Clima,
-    Sistema,
+    Sistema(Parte),
     Tarefas,
     Foco,
     Tela,
@@ -894,6 +945,7 @@ pub struct Model {
     pub todo_open: Option<usize>,
     /// O programa com as opções abertas em Sistema, e se já pediram para encerrar.
     pub proc_sort: Sort,
+    pub aba: Aba,
     pub hitch: Option<Hitch>,
     pub proc_open: Option<(String, bool)>,
     /// Procurando a cidade mais próxima.
@@ -973,6 +1025,7 @@ impl Model {
             edit: Edit::default(),
             todo_open: None,
             proc_sort: Sort::Cpu,
+            aba: Aba::default(),
             hitch: None,
             proc_open: None,
             locating: false,
