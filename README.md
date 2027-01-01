@@ -60,7 +60,7 @@ Modern dark and light, Pure black, Instrument, Terminal, Neon, Nordic, Sakura, C
 The gallery suggests wallpapers that match the theme and searches Wallhaven, Danbooru, Wikimedia Commons, NASA, the Cleveland
 Museum of Art and Bing's photo of the day: safe content only. Images the archives tag as AI-made are left out. A small
 typo does not stop the search.
-**Back to mine** returns the wallpaper you had before.
+**Restore mine** returns the wallpaper you had before.
 
 In the **Animated** tab, pick a video or GIF from the PC or paste a link: YouTube, X or any page. When nobody can see it, or
 with a game in full screen, it stops.
