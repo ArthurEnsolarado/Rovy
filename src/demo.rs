@@ -301,7 +301,12 @@ pub fn render(dir: &str) -> Result<()> {
             Peek { music: false, name: x.wins[3].app.clone(), key: x.wins[3].key.clone(), wins: x.wins[..4].to_vec() };
         let mut y = model(look, &bg);
         y.peek.name = "Buscar e abrir".into();
-        let h = height(&x);
+        let mut tools = model(look, &bg);
+        tools.panel = Panel::Atalhos;
+        for (t, tip) in x.tray.iter_mut().zip(["Spotify: tocando", "Sem novidades", ""]) {
+            t.tip = tip.into();
+        }
+        let (h, tools_h) = (height(&x), height(&tools));
         // o player aberto: com letra, procurando, e com a letra desligada
         let mut com = model(look, &bg);
         com.peek.music = true;
@@ -335,6 +340,7 @@ pub fn render(dir: &str) -> Result<()> {
         let extra: Vec<(f32, f32, Draw)> = vec![
             (W - 372.0, BAR_H + 4.0, Box::new(|ui| _ = ui::panels::draw(ui, &x, h, 0.0))),
             (60.0, BAR_H + 4.0, Box::new(|ui| _ = ui::peek::draw(ui, &x, ui::peek::width(ui.g, &x, W)))),
+            (520.0, BAR_H + 4.0, Box::new(|ui| _ = ui::panels::draw(ui, &tools, tools_h, 0.0))),
             (60.0, 300.0, Box::new(|ui| _ = ui::peek::draw(ui, &y, ui::peek::width(ui.g, &y, W)))),
         ];
         shot(&g, &m, &bg, 0.0, extra, &name("10-bandeja"))?;

@@ -146,7 +146,7 @@ fn apply(
 }
 
 /// Copia o desenho de um ícone de outro programa.
-fn pixels(icon: isize) -> Option<Arc<Img>> {
+pub fn pixels(icon: isize) -> Option<Arc<Img>> {
     unsafe {
         let ic = CopyIcon(HICON(icon as *mut _)).ok()?;
         let mut info = ICONINFO::default();

@@ -19,6 +19,8 @@ struct Face {
     alert: bool,
     /// Um relógio de ponteiros no lugar do ícone.
     clock: bool,
+    /// Sem lugar na barra para o player, os botões dele vêm para cá.
+    keys: bool,
     /// Verso de música: a pílula acompanha o tamanho dele sem quicar e nada pula.
     verse: bool,
 }
@@ -160,8 +162,9 @@ fn face(m: &Model, hint: Option<&str>, player: bool) -> Face {
             ..Default::default()
         };
     }
-    if let Some(md) = m.media.as_ref().filter(|x| x.playing) {
-        let lyric = m.lyric();
+    let stays = !player && m.cfg.musica_na_barra; // pausada, continua à mão
+    if let Some(md) = m.media.as_ref().filter(|x| x.playing || stays) {
+        let lyric = m.lyric().filter(|_| md.playing);
         if player {
             // a música já está na barra: aqui, só o verso ou a hora
             return match m.lyric_at() {
@@ -175,6 +178,7 @@ fn face(m: &Model, hint: Option<&str>, player: bool) -> Face {
             a: lyric.unwrap_or(&md.title).into(),
             b: if lyric.is_some() { String::new() } else { md.artist.clone() },
             num: time,
+            keys: true,
             ..Default::default()
         };
     }
@@ -209,10 +213,12 @@ pub fn draw(ui: &mut Ui, m: &Model, hint: Option<&str>, open: f32, w: f32, open_
     let gap = |w: f32| if w > 0.0 { w + 10.0 } else { 0.0 };
     let rw = f.ruler.map(|x| x.1 as f32 * 4.0).unwrap_or(0.0);
     let nw = ui.g.width(&f.num, NUM);
-    let room = DIAL_W - 20.0 - 32.0 - lead - gap(rw) - gap(nw);
+    // anterior, tocar, próxima e, se o programa deixa, o som
+    let kw = if f.keys { 84.0 + if m.music_vol.is_some() { 28.0 } else { 0.0 } } else { 0.0 };
+    let room = DIAL_W - 20.0 - 32.0 - lead - gap(rw) - gap(nw) - gap(kw);
     let aw = ui.g.width(&f.a, A).min(if f.b.is_empty() { room } else { room * 0.62 });
     let bw = ui.g.width(&f.b, B).min((room - gap(aw)).max(0.0));
-    let want = (32.0 + lead + gap(aw) + gap(bw) + gap(rw) + gap(nw) - 10.0).max(120.0);
+    let want = (32.0 + lead + gap(aw) + gap(bw) + gap(kw) + gap(rw) + gap(nw) - 10.0).max(120.0);
 
     let e = open;
     let lerp = |a: f32, b: f32| a + (b - a) * e;
@@ -256,7 +262,7 @@ pub fn draw(ui: &mut Ui, m: &Model, hint: Option<&str>, open: f32, w: f32, open_
                     g.text(&f.a, row(cx, aw + 1.0), A, p.text, Al::L);
                     cx += gap(aw);
                     g.text(&f.b, row(cx, bw + 1.0), B, p.muted, Al::L);
-                    cx += gap(bw);
+                    cx += gap(bw) + gap(kw);
                     if let Some((v, n)) = f.ruler {
                         ui.ruler(r(cx, 11.0, rw - 4.0, 12.0), v, n, p.accent);
                         cx += gap(rw);
@@ -265,6 +271,27 @@ pub fn draw(ui: &mut Ui, m: &Model, hint: Option<&str>, open: f32, w: f32, open_
                 })
             });
         });
+        if let Some(md) = m.media.as_ref().filter(|_| f.keys) {
+            let x = (DIAL_W - want) / 2.0 + 16.0 + lead + gap(aw) + gap(bw);
+            let (gl, name) = super::player::play_glyph(md);
+            let mut all = vec![
+                ('\u{E892}', Act::Media(MediaCmd::Prev), "Anterior"),
+                (gl, Act::Media(MediaCmd::Toggle), name),
+                ('\u{E893}', Act::Media(MediaCmd::Next), "Próxima"),
+            ];
+            if let Some((v, mute)) = m.music_vol {
+                let off = mute || v <= 0.0;
+                let name = if off { "Voltar o som da música" } else { "Silenciar só a música" };
+                all.push((if off { '\u{E74F}' } else { '\u{E995}' }, Act::MusicMute, name));
+            }
+            g.fade(1.0 - e * 2.0, || {
+                g.clip(r((DIAL_W - sw) / 2.0, 0.0, sw, PLATE_H), || {
+                    for (i, (gl, act, name)) in all.into_iter().enumerate() {
+                        ui.ibtn(r(x - 2.0 + i as f32 * 28.0, 3.0, 28.0, 28.0), gl, 12.5, act, name);
+                    }
+                })
+            });
+        }
     }
     let mut h = open_h;
     if e > 0.0 {

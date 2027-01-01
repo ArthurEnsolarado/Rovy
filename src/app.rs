@@ -560,6 +560,8 @@ pub struct App {
     gpu_lost: Option<Instant>,
     /// Alt+Tab: a última tecla e onde o mouse estava parado desde então.
     keyed: (Instant, Option<(f32, f32)>),
+    /// A ordem em que cada ícone da bandeja apareceu: o lugar dele não muda.
+    tray_at: Vec<(String, u32)>,
     /// A última janela escolhida no Alt+Tab.
     heading: Option<(isize, Instant)>,
     ticks: u32,
@@ -655,6 +657,7 @@ impl App {
                 stale: false,
                 gpu_lost: None,
                 keyed: (now, None),
+                tray_at: vec![],
                 heading: None,
                 ticks: 0,
                 quit: false,
@@ -1820,7 +1823,8 @@ impl App {
                             self.open_panel(p, rc.x + rc.w / 2.0);
                         }
                     }
-                    _ => self.open_panel(Panel::Config, at.0),
+                    // como o botão direito no Iniciar do Windows
+                    _ => self.open_panel(Panel::Atalhos, at.0),
                 }
                 self.origin = None;
             }
@@ -1840,6 +1844,7 @@ impl App {
                     }
                     // em cima do player, só a música; no resto da barra, o PC todo
                     K::Bar(_) | K::Peek if self.on_music(k) => self.step_music(d * 0.04),
+                    K::Dial(n) if self.mons[n].to == 0.0 && self.hits_media(k) => self.step_music(d * 0.04),
                     K::Bar(_) | K::Dial(_) => self.set_volume(self.m.vol + d * 0.02),
                     _ => {}
                 }
@@ -1880,7 +1885,9 @@ impl App {
         match k {
             K::Dial(n) if self.mons[n].to == 0.0 => {
                 let free = !self.mons[n].stale && !FLOATS.iter().any(|k| *k != K::Peek && self.shown(*k));
-                let inside = free && self.hit_at(k, at).is_some();
+                // nos botões da música o mostrador fica fechado: abrir os tiraria de baixo do mouse
+                let music = |a: &Act| matches!(a, Act::Media(_) | Act::MusicMute);
+                let inside = free && self.hit_at(k, at).is_some_and(|h| !music(&h.act));
                 if !inside {
                     self.mons[n].hover = None;
                 } else if self.mons[n].hover.is_none() {
@@ -1893,7 +1900,9 @@ impl App {
             K::Dial(n) => self.mons[n].away = None,
             K::Bar(n) => self.over_bar(n, at),
             K::Peek => self.over_away = None,
-            K::Switch if !self.mouse_leads(at) => {}
+            // parado onde a lista abriu, o mouse não escolhe nada: quem digita manda
+            K::Search if !self.mouse_leads(at, 14.0) => self.s[k.i()].mouse = None,
+            K::Switch if !self.mouse_leads(at, 48.0) => {}
             K::Search | K::Switch => {
                 if let Some(Act::Found(i) | Act::Switch(i)) = self.hit_at(k, at).map(|h| h.act.clone()) {
                     if k == K::Search {
@@ -1908,20 +1917,26 @@ impl App {
         }
     }
 
-    /// No Alt+Tab o teclado manda: uma esbarrada no mouse não troca a janela escolhida. Ele só
+    /// No Alt+Tab e na busca o teclado manda: uma esbarrada no mouse não troca a janela escolhida. Ele só
     /// assume depois de um respiro sem teclas e de um movimento de verdade, até a próxima tecla.
-    fn mouse_leads(&mut self, at: (f32, f32)) -> bool {
+    fn mouse_leads(&mut self, at: (f32, f32), far: f32) -> bool {
         let (key, from) = &mut self.keyed;
         if key.elapsed() < Duration::from_millis(250) {
             *from = Some(at);
             return false;
         }
         let f = from.get_or_insert(at);
-        if (at.0 - f.0).hypot(at.1 - f.1) < 48.0 {
+        if (at.0 - f.0).hypot(at.1 - f.1) < far {
             return false;
         }
         *from = Some((f32::MIN, f32::MIN)); // já assumiu: segue o mouse
         true
+    }
+
+    /// Uma tecla na busca tira a vez do mouse, até ele andar de verdade.
+    fn keys_lead(&mut self) {
+        self.keyed = (Instant::now(), None);
+        self.s[K::Search.i()].mouse = None;
     }
 
     fn frac(&self, k: K, act: &Act, x: f32) -> f32 {
@@ -1959,6 +1974,11 @@ impl App {
     }
 
     /// O mouse está na plaqueta do player ou no que desce dela, e dá para mudar o volume dele?
+    /// O mostrador fechado está com os botões da música?
+    fn hits_media(&self, k: K) -> bool {
+        self.m.music_vol.is_some() && self.s[k.i()].hits.iter().any(|h| matches!(h.act, Act::Media(_)))
+    }
+
     fn on_music(&self, k: K) -> bool {
         let mine = |a: &Act| matches!(a, Act::Music | Act::Media(_));
         let over = || self.s[k.i()].mouse.and_then(|at| self.hit_at(k, at)).is_some_and(|h| mine(&h.act));
@@ -2022,7 +2042,10 @@ impl App {
     }
 
     fn edited(&mut self, k: K) {
-        self.stale |= k == K::Search;
+        if k == K::Search {
+            self.stale = true;
+            self.keys_lead();
+        }
         self.dirty(k);
     }
 
@@ -2103,6 +2126,7 @@ impl App {
         self.fresh();
         match k {
             K::Search => {
+                self.keys_lead();
                 if vk == VK_TAB {
                     return self.only(self.m.search.only.step(shift));
                 }
@@ -2277,6 +2301,8 @@ impl App {
         }
         self.shut_dials();
         self.take_focus(K::Search);
+        self.keys_lead();
+        self.check_fullscreen();
     }
 
     /// Refaz a busca se o texto mudou. Uma rajada de teclas custa uma busca só, mas Enter
@@ -2365,6 +2391,16 @@ impl App {
         let goes_away = matches!(f.act, Do::Launch(_) | Do::Open(_) | Do::Focus(_));
         if goes_away {
             self.came_from = 0;
+        }
+        // lembra do que se abriu com estas letras
+        let q = crate::parse::fold(self.m.search.q.trim());
+        if let Some(id) = search::ident(&f.act).filter(|_| (2..=24).contains(&q.chars().count())) {
+            let all = &mut self.m.st.escolhas;
+            if all.len() >= 400 {
+                all.pop_first();
+            }
+            all.insert(q, id);
+            self.unsaved = true;
         }
         match f.act {
             Do::Launch(p) => self.launch(&p),
@@ -2521,6 +2557,9 @@ impl App {
         self.hide(K::Panel);
         self.hide(K::Search);
         self.unpeek();
+        if had {
+            self.check_fullscreen();
+        }
     }
 
     pub fn open_panel(&mut self, p: Panel, x: f32) {
@@ -2562,6 +2601,7 @@ impl App {
         (self.anchor, self.scroll, self.scroll_at) = (if x.is_finite() { x } else { 0.0 }, 0.0, 0.0);
         self.shut_dials();
         self.take_focus(K::Panel);
+        self.check_fullscreen();
     }
 
     /// Só uma coisa aberta por vez. Com o mouse ainda na pílula, ela não reabre sozinha.
@@ -2963,6 +3003,22 @@ impl App {
                     self.toggle_pin(p);
                     self.dirty(K::Search);
                 }
+            }
+            Act::IconMenu(h, id) => {
+                self.unpeek();
+                self.icon(h, id, crate::tray::Click::Right);
+            }
+            Act::Tool(i) => {
+                if let Some(t) = search::TOOLS.get(i) {
+                    self.came_from = 0;
+                    self.dismiss();
+                    self.open(&search::tool(t.1));
+                }
+            }
+            Act::Folder => {
+                self.came_from = 0;
+                self.dismiss();
+                self.open(&wins::explorer());
             }
             Act::Icon(h, id) => {
                 use crate::tray::Click;
@@ -3469,6 +3525,8 @@ impl App {
             // Com o foco noutro monitor, o jogo deste continua em tela cheia.
             let m = &self.mons[n];
             let full = wins::fullscreen(m.rc) || m.hidden && wins::covered(&self.m.wins, m.rc);
+            // a busca ou um painel aberto por cima do jogo traz a barra junto
+            let full = full && !(self.at == n && (self.shown(K::Search) || self.shown(K::Panel)));
             if full != m.hidden {
                 self.mons[n].hidden = full;
                 if full && self.at == n {
@@ -3985,7 +4043,15 @@ impl App {
                 (0, _) => format!("{name} já tinha fechado"),
                 _ => format!("{name} encerrado"),
             })),
-            Msg::Tray(t) => {
+            Msg::Tray(mut t) => {
+                // cada ícone tem lugar fixo: quem sai e volta não empurra os outros
+                for x in &t {
+                    let k = (x.exe.clone(), x.id);
+                    if self.tray_at.len() < 500 && !self.tray_at.contains(&k) {
+                        self.tray_at.push(k);
+                    }
+                }
+                t.sort_by_key(|x| self.tray_at.iter().position(|k| k.0 == x.exe && k.1 == x.id));
                 self.m.tray = t;
                 self.dirty(BAR);
             }
@@ -4099,6 +4165,12 @@ impl App {
                 let far = std::mem::take(&mut self.ix.far);
                 self.ix = Index { far, ..ix };
                 self.adopt_pins();
+                // fixado antes de o atalho dele ser achado: ganha o desenho certo
+                for p in self.m.cfg.fixados.iter_mut().filter(|p| p.id.contains("://")) {
+                    if let Some((_, n)) = self.ix.apps.iter().find(|a| a.1.id == p.id) {
+                        p.exe = n.exe.clone();
+                    }
+                }
                 wins::learn(self.ix.apps.iter().map(|a| &a.1));
                 self.refresh_windows();
                 self.refound();
@@ -4438,7 +4510,11 @@ fn same(p: &Pin, w: &Win) -> bool {
     // Sites instalados como app usam o mesmo .exe do navegador, mas são outro app.
     let site = w.aumid.contains("_crx_") || p.id.contains("_crx_");
     let hosted = w.exe.ends_with("ApplicationFrameHost.exe");
-    !site && !hosted && !w.exe.is_empty() && (p.exe.eq_ignore_ascii_case(&w.exe) || p.id.eq_ignore_ascii_case(&w.exe))
+    !site
+        && !hosted
+        && !w.key.starts_with('#')
+        && !w.exe.is_empty()
+        && (p.exe.eq_ignore_ascii_case(&w.exe) || p.id.eq_ignore_ascii_case(&w.exe))
 }
 
 /// Fixados primeiro, depois os abertos na ordem em que apareceram.
@@ -5470,6 +5546,47 @@ fn usability(a: &mut App, check: &mut dyn FnMut(bool, &str)) {
     a.act(DIAL, Act::TimerStop);
     a.dismiss();
     a.m.st.todos = old;
+
+    // ---- o mouse parado onde a busca abriu não escolhe nada, e digitar tira a vez dele
+    a.toggle_search();
+    write(a, K::Search, "a");
+    run(a, 320);
+    let line = |a: &App| a.s[K::Search.i()].hits.iter().find(|h| h.act == Act::Found(1)).map(|h| h.r);
+    if let Some(rc) = line(a) {
+        let at = (rc.x + 80.0, rc.y + 20.0);
+        (0..3).for_each(|_| a.mouse_move(K::Search, at));
+        check(a.m.search.sel == 0, "mouse parado não rouba a escolha da busca");
+        a.mouse_move(K::Search, (at.0 + 40.0, at.1));
+        check(a.m.search.sel == 1, "mexer o mouse de verdade escolhe");
+        write(a, K::Search, "a");
+        run(a, 40);
+        a.mouse_move(K::Search, (at.0 + 41.0, at.1));
+        check(a.m.search.sel == 0, "e digitar devolve a vez ao teclado");
+    } else {
+        check(false, "a busca tem uma segunda linha");
+    }
+    a.dismiss();
+    // ---- os números mudam e nada na barra anda
+    let places = |a: &App| -> Vec<i32> { a.s[0].hits.iter().map(|h| h.r.x as i32).collect() };
+    let sys = (a.m.sys.cpu, a.m.sys.down);
+    let mut seen = Vec::new();
+    for (cpu, down) in [(0.05, 900), (0.42, 5_300_000), (1.0, 88_000)] {
+        (a.m.sys.cpu, a.m.sys.down) = (cpu, down);
+        a.dirty(BAR);
+        run(a, 400);
+        seen.push(places(a));
+    }
+    (a.m.sys.cpu, a.m.sys.down) = sys;
+    check(seen.iter().all(|p| *p == seen[0]), "de 5% a 100% nada na barra muda de lugar");
+    // ---- sem lugar para o player, o mostrador fica com os botões
+    let was = std::mem::replace(&mut a.m.cfg.musica_na_barra, false);
+    a.news(song(true));
+    a.dirty(DIAL);
+    run(a, 400);
+    check(has(a, DIAL, &Act::Media(MediaCmd::Next)), "o mostrador ganha os botões da música");
+    a.m.cfg.musica_na_barra = was;
+    a.news(Msg::Media(None));
+    run(a, 200);
 
     // ---- barra cheia: o que não cabe fica em "+N", nada some
     let was = std::mem::replace(&mut a.m.cfg.widgets, WIDGETS.iter().map(|w| w.0.to_string()).collect());

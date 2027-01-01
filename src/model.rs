@@ -175,6 +175,8 @@ pub struct State {
     pub events: Vec<Event>,
     pub stash: Vec<String>,
     pub launches: HashMap<String, u32>,
+    /// O que foi aberto para cada texto digitado: da próxima vez, vem na frente.
+    pub escolhas: BTreeMap<String, String>,
     /// Papéis animados já usados, do mais recente ao mais antigo.
     pub vivos: Vec<Salvo>,
     /// Canais do YouTube adicionados.
@@ -566,6 +568,8 @@ pub enum Panel {
     Temas,
     Papeis,
     Bandeja,
+    /// As ferramentas do Windows, com o botão direito no Rovy.
+    Atalhos,
     /// Os instrumentos que não couberam na barra.
     Mais,
     App(String),
@@ -593,6 +597,22 @@ impl Tray {
     pub fn name(&self) -> &str {
         let tip = self.tip.trim();
         if tip.is_empty() { &self.app } else { tip }
+    }
+
+    /// O que o programa conta no ícone, além do próprio nome.
+    pub fn says(&self) -> String {
+        let tip = self.tip.split_whitespace().collect::<Vec<_>>().join(" ");
+        let rest = match tip.get(..self.app.len()) {
+            Some(a) if a.eq_ignore_ascii_case(&self.app) => &tip[self.app.len()..],
+            _ => &tip,
+        };
+        rest.trim_start_matches([' ', '-', ':', '–', '—', '|', ',']).into()
+    }
+
+    /// Nome e recado, para quando o mouse para no ícone.
+    pub fn full(&self) -> String {
+        let says = self.says();
+        if says.is_empty() || self.app.is_empty() { self.name().into() } else { format!("{}: {says}", self.app) }
     }
 }
 

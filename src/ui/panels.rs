@@ -43,6 +43,7 @@ pub fn draw(ui: &mut Ui, m: &Model, h: f32, scroll: f32) -> f32 {
                 Panel::Papeis => super::gallery::draw(ui, m, h, scroll),
                 Panel::Bandeja => bandeja(ui, m),
                 Panel::Mais => mais(ui, m),
+                Panel::Atalhos => atalhos(ui),
                 Panel::App(k) => app(ui, m, &k),
                 Panel::Custom(i) => custom(ui, m, i),
             } + 18.0;
@@ -715,31 +716,78 @@ fn bandeja(ui: &mut Ui, m: &Model) -> f32 {
     if m.tray.is_empty() {
         return note(ui, "Nenhum programa deixou um ícone aqui.", y);
     }
+    // cada programa com o nome e, embaixo, o que ele está dizendo agora
     for t in &m.tray {
-        let rc = r(X - 8.0, y, W + 16.0, 36.0);
-        ui.row(rc, Act::Icon(t.hwnd, t.id), t.name());
-        ui.tray_icon(t, r(X, y + 9.0, 18.0, 18.0));
-        g.text(t.name(), r(X + 30.0, y, W - 30.0, 36.0), txt(14.0), p.text, Al::L);
-        y += 38.0;
+        let says = t.says();
+        let says = match says.as_str() {
+            "" if t.call == 0 => "Aberto antes do Rovy".into(),
+            "" => "Aberto em segundo plano".into(),
+            _ => says,
+        };
+        let name = if t.app.is_empty() { t.name() } else { &t.app };
+        ui.row(r(X - 8.0, y, W + 16.0, 50.0), Act::Icon(t.hwnd, t.id), t.full());
+        ui.tray_icon(t, r(X, y + 13.0, 24.0, 24.0));
+        g.text(name, r(X + 38.0, y + 5.0, W - 78.0, 20.0), txt(14.0).bold(), p.text, Al::L);
+        g.text(&says, r(X + 38.0, y + 25.0, W - 78.0, 18.0), txt(12.5), p.muted, Al::L);
+        ui.ibtn(
+            r(X + W - 30.0, y + 9.0, 32.0, 32.0),
+            '\u{E712}',
+            14.0,
+            Act::IconMenu(t.hwnd, t.id),
+            "Menu do programa",
+        );
+        y += 52.0;
     }
-    note(ui, "Clique direito abre o menu do programa.", y + 8.0)
+    note(ui, "Clique abre o programa. Os três pontos, ou o botão direito, abrem o menu dele.", y + 8.0)
+}
+
+/// O que o botão direito no Rovy mostra, como no Iniciar do Windows.
+fn atalhos(ui: &mut Ui) -> f32 {
+    let (g, p) = (ui.g, ui.p);
+    let mut y = title(ui, "Atalhos");
+    let mut line = |ui: &mut Ui, glyph: char, name: &str, act: Act| {
+        ui.row(r(X - 8.0, y, W + 16.0, 34.0), act, name);
+        g.icon(glyph, r(X, y, 20.0, 34.0), 15.0, p.accent);
+        g.text(name, r(X + 32.0, y, W - 32.0, 34.0), txt(14.0), p.text, Al::L);
+        y += 35.0;
+    };
+    let tool = |ui: &mut Ui, line: &mut dyn FnMut(&mut Ui, char, &str, Act), i: usize| {
+        let t = crate::search::TOOLS[i];
+        line(ui, t.3, t.0, Act::Tool(i));
+    };
+    tool(ui, &mut line, 0);
+    line(ui, '\u{E8B7}', "Explorador de Arquivos", Act::Folder);
+    line(ui, '\u{E713}', "Configurações do Windows", Act::Open("ms-settings:"));
+    line(ui, '\u{E71D}', "Aplicativos instalados", Act::Open("ms-settings:appsfeatures"));
+    for i in [5, 2, 3, 1] {
+        tool(ui, &mut line, i);
+    }
+    line(ui, '\u{E790}', "Configurar o Rovy", Act::Panel(Panel::Config));
+    y
 }
 
 fn mais(ui: &mut Ui, m: &Model) -> f32 {
     let (g, p) = (ui.g, ui.p);
     let mut y = title(ui, "Instrumentos");
-    for wid in &m.cfg.widgets {
-        let Some(q) = super::bar::gauge(m, wid) else { continue };
+    // só os que não couberam: os outros já estão na barra
+    let all = super::bar::hidden(ui, m, ui.screen.0);
+    for (wid, q) in &all {
         let name = super::bar::widget_name(wid);
-        ui.row(r(X - 8.0, y, W + 16.0, 34.0), Act::Panel(q.panel), name.clone());
-        if let Some(i) = q.icon {
-            g.icon(i, r(X, y, 20.0, 34.0), 15.0, if q.alert { p.alert } else { p.muted });
+        ui.row(r(X - 8.0, y, W + 16.0, 34.0), Act::Panel(q.panel.clone()), name.clone());
+        match (q.icon, &m.weather) {
+            (_, Some(w)) if wid == "clima" => ui.weather_icon(w.code, r(X + 1.0, y + 8.0, 18.0, 18.0)),
+            (i, _) => {
+                g.icon(i.unwrap_or('\u{E943}'), r(X, y, 20.0, 34.0), 15.0, if q.alert { p.alert } else { p.muted })
+            }
         }
         g.text(&name, r(X + 30.0, y, W * 0.6 - 30.0, 34.0), txt(14.0), p.text, Al::L);
         g.text(&q.text, r(X + W * 0.5, y, W * 0.5, 34.0), dial(14.0), p.text, Al::R);
         y += 36.0;
     }
-    y
+    if all.is_empty() {
+        return note(ui, "Todos os instrumentos cabem na barra.", y);
+    }
+    note(ui, "A ordem em Configurar define quem fica na barra.", y + 6.0)
 }
 
 fn custom(ui: &mut Ui, m: &Model, i: usize) -> f32 {

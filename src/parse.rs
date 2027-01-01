@@ -64,29 +64,71 @@ pub fn score(query: &str, text: &str) -> i32 {
     0
 }
 
-/// Uma palavra digitada com um erro só: letra a mais, a menos, trocada ou fora de ordem.
-pub fn near(query: &str, text: &str) -> bool {
-    let q: Vec<char> = query.chars().collect();
-    if !(4..=24).contains(&q.len()) {
-        return false;
-    }
-    // o começo da palavra basta: "discrd" vale enquanto se digita
-    let one = |w: &[char]| -> bool {
-        let same = q.iter().zip(w).take_while(|(a, b)| a == b).count();
-        let (a, b) = (&q[same..], &w[same..]);
-        match a {
-            [] => true,
-            [_, rest @ ..] => {
-                b.starts_with(rest)
-                    || b.get(1..).is_some_and(|b| b.starts_with(rest) || b.starts_with(a))
-                    || a.len() > 1 && b.len() > 1 && a[0] == b[1] && a[1] == b[0] && b[2..].starts_with(&a[2..])
+/// Quantos erros separam `q` do começo de `w`: letra a mais, a menos, trocada ou fora de ordem.
+/// O começo basta: "discrd" vale enquanto se digita "discord".
+fn slips(q: &[char], w: &[char]) -> usize {
+    let n = w.len().min(q.len() + 2);
+    let (mut two, mut one) = (vec![0; n + 1], (0..=n).collect::<Vec<usize>>());
+    for i in 1..=q.len() {
+        let mut row = vec![i; n + 1];
+        for j in 1..=n {
+            let miss = usize::from(q[i - 1] != w[j - 1]);
+            row[j] = (one[j] + 1).min(row[j - 1] + 1).min(one[j - 1] + miss);
+            if i > 1 && j > 1 && q[i - 1] == w[j - 2] && q[i - 2] == w[j - 1] {
+                row[j] = row[j].min(two[j - 2] + 1);
             }
         }
+        two = std::mem::replace(&mut one, row);
+    }
+    one.into_iter().min().unwrap_or(usize::MAX)
+}
+
+/// Com erros de digitação: quantos, se ainda dá para reconhecer. Um erro em palavras curtas, dois
+/// nas longas, e cada palavra digitada precisa lembrar alguma do texto.
+pub fn near(query: &str, text: &str) -> Option<usize> {
+    let split = |s: &str| -> Vec<Vec<char>> {
+        let words = s.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty());
+        words.map(|w| w.chars().collect()).collect()
     };
-    text.split(|c: char| !c.is_alphanumeric()).any(|w| {
-        let w: Vec<char> = w.chars().collect();
-        w.len() + 1 >= q.len() && w.first() == q.first() && one(&w)
-    })
+    let (q, mut t) = (split(query), split(text));
+    if q.is_empty() || q.len() > 8 || q.iter().map(Vec::len).sum::<usize>() > 40 {
+        return None;
+    }
+    // "counterstrike" e "counter strike" são a mesma coisa
+    t.push(t.concat());
+    let word = |q: &Vec<char>| {
+        let allowed = match q.len() {
+            0..4 => 0,
+            4..7 => 1,
+            _ => 2,
+        };
+        let ok = |w: &&Vec<char>| w.len() + allowed >= q.len() && (q.len() > 4 || w.first() == q.first());
+        t.iter().filter(ok).map(|w| slips(q, w)).min().filter(|n| *n <= allowed)
+    };
+    q.iter().map(word).sum::<Option<usize>>().or_else(|| word(&q.concat()))
+}
+
+/// O texto sem espaços nem pontuação.
+pub fn squeeze(s: &str) -> String {
+    s.chars().filter(|c| c.is_alphanumeric()).collect()
+}
+
+/// `score`, que também perdoa espaços no lugar errado e erros de digitação.
+pub fn rate(q: &str, low: &str) -> i32 {
+    let s = score(q, low);
+    if s >= 380 || q.chars().count() < 4 {
+        return s;
+    }
+    let (a, b) = (squeeze(q), squeeze(low));
+    let long = (b.len() as i32).min(200);
+    if !a.is_empty() && b.starts_with(&a) {
+        return 560 - long;
+    }
+    let loose = if a.len() > 4 && b.contains(&a) { 300 - long } else { 0 };
+    match s.max(loose) {
+        0 => near(q, low).map_or(0, |n| 240 - 50 * n as i32),
+        s => s,
+    }
 }
 
 // ---------------------------------------------------------------- contas
@@ -1026,12 +1068,18 @@ BEGIN:VEVENT\r\nUID:b\r\nSUMMARY:Nat\r\n al\r\nDTSTART;VALUE=DATE:20201225\r\nRR
     #[test]
     fn um_erro_de_digitacao() {
         for q in ["discrod", "dscord", "discoord", "disxord", "discor"] {
-            assert!(near(q, "discord"), "{q}");
+            assert!(near(q, "discord").is_some(), "{q}");
         }
-        for q in ["disco duro", "dcsrod", "spotify", "dis"] {
-            assert!(!near(q, "discord"), "{q}");
+        for q in ["disco duro", "dcsrod", "spotify", "dxs"] {
+            assert!(near(q, "discord").is_none(), "{q}");
         }
-        assert!(near("chorme", "google chrome"));
+        assert!(near("chorme", "google chrome").is_some());
+        assert!(
+            near("cookei rum", "cookierun kingdom").is_some()
+                && near("gerenciadr tarfas", "gerenciador de tarefas").is_some()
+        );
+        assert!(near("casa", "gerenciador de tarefas").is_none() && near("abc", "abd").is_none());
+        assert!(rate("cookie run", "cookierun kingdom") > rate("coookie", "cookierun kingdom"));
     }
 
     #[test]

@@ -102,6 +102,12 @@ pub enum Act {
     Pin(String),
     /// Um ícone da bandeja: janela e número dele.
     Icon(isize, u32),
+    /// O menu de um programa da bandeja, o mesmo do botão direito.
+    IconMenu(isize, u32),
+    /// Uma ferramenta do Windows, pelo lugar em `search::TOOLS`.
+    Tool(usize),
+    /// O Explorador de Arquivos.
+    Folder,
     /// Mostra a área de trabalho.
     Desktop,
     Only(crate::acha::So),

@@ -77,7 +77,7 @@ pub fn draw(ui: &mut Ui, m: &Model, screen: f32) {
     });
 }
 
-fn play_glyph(md: &Media) -> (char, &'static str) {
+pub fn play_glyph(md: &Media) -> (char, &'static str) {
     if md.playing { ('\u{E769}', "Pausar") } else { ('\u{E768}', "Tocar") }
 }
 

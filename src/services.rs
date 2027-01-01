@@ -1262,7 +1262,11 @@ fn loader(rx: Receiver<LoadCmd>, out: Out) {
     while let Ok(c) = rx.recv() {
         match c {
             LoadCmd::Icon(k) => {
-                let i = search::icon(&k);
+                // de quem só tem um programa genérico (Java, Python), vale o desenho da própria janela
+                let i = match k.starts_with('#') {
+                    true => wins::drawn(&k).or_else(|| search::icon(&k)),
+                    false => search::icon(&k).or_else(|| wins::drawn(&k)),
+                };
                 out.send(Msg::Icon(k, i));
             }
             LoadCmd::Wallpaper => {

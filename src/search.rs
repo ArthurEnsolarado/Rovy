@@ -3,7 +3,7 @@
 use crate::acha::{self, Files, Hit, So, Tipo};
 use crate::gfx::Img;
 use crate::model::{Do, Found, Ico, Model, Pin};
-use crate::parse::{self, Command, fold, score};
+use crate::parse::{self, Command, fold, rate, score};
 use crate::wins;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -141,22 +141,64 @@ fn vdf<'a>(line: &'a str, key: &str) -> Option<&'a str> {
     (p.next()?.eq_ignore_ascii_case(key)).then(|| p.next()).flatten()
 }
 
+fn by_link(p: &Pin) -> bool {
+    p.id.contains("://") && steam_id(&p.id).is_none()
+}
+
+/// Os atalhos do menu Iniciar e da Área de Trabalho, pelo nome.
+fn links() -> std::collections::HashMap<String, String> {
+    let mut out = std::collections::HashMap::new();
+    let places = [&FOLDERID_Programs, &FOLDERID_CommonPrograms, &FOLDERID_Desktop, &FOLDERID_PublicDesktop];
+    let root =
+        |f: &GUID| unsafe { SHGetKnownFolderPath(f, KF_FLAG_DEFAULT, None).ok().map(|p| PathBuf::from(take(p))) };
+    let mut line: Vec<(PathBuf, u8)> = places.into_iter().filter_map(root).map(|p| (p, 0)).collect();
+    while let Some((dir, deep)) = line.pop() {
+        for e in std::fs::read_dir(dir).into_iter().flatten().flatten().take(2000) {
+            let (path, name) = (e.path(), e.file_name().to_string_lossy().into_owned());
+            if e.file_type().is_ok_and(|t| t.is_dir()) && deep < 3 {
+                line.push((path, deep + 1));
+            } else if let Some(n) = name.strip_suffix(".lnk").or_else(|| name.strip_suffix(".url")) {
+                out.entry(fold(n)).or_insert_with(|| path.to_string_lossy().into_owned());
+            }
+        }
+    }
+    out
+}
+
 /// Os jogos instalados, de todas as bibliotecas. A Steam nem sempre os põe no menu Iniciar.
 fn steam() -> Vec<Pin> {
+    let mut out: Vec<Pin> = Vec::new();
+    for (id, name, _) in steam_games() {
+        let tool = ["Steamworks", "Steam Linux", "Proton ", "Redistributable"].iter().any(|x| name.contains(x));
+        let id = format!("steam://rungameid/{id}");
+        if !tool && !out.iter().any(|p| p.id == id) {
+            out.push(Pin { name: parse::clean(&name, 100), id, exe: String::new() });
+        }
+    }
+    out
+}
+
+/// Onde a Steam está instalada.
+fn steam_root() -> Option<PathBuf> {
     let mut b = [0u16; 512];
     let mut n = size_of_val(&b) as u32;
     let to = Some(b.as_mut_ptr().cast());
     let (key, what) = (w!("Software\\Valve\\Steam"), w!("SteamPath"));
     if unsafe { RegGetValueW(HKEY_CURRENT_USER, key, what, RRF_RT_REG_SZ, None, to, Some(&mut n)) }.is_err() {
-        return vec![];
+        return None;
     }
     let root = String::from_utf16_lossy(&b[..(n as usize / 2).min(b.len())]);
-    let root = Path::new(root.trim_end_matches('\0')).join("steamapps");
+    Some(PathBuf::from(root.trim_end_matches('\0').replace('/', "\\"))).filter(|p| !remote(&p.to_string_lossy()))
+}
+
+/// (número, nome, pasta) de cada jogo instalado.
+fn steam_games() -> Vec<(u64, String, PathBuf)> {
+    let Some(root) = steam_root().map(|r| r.join("steamapps")) else { return vec![] };
     let text = std::fs::read_to_string(root.join("libraryfolders.vdf")).unwrap_or_default();
     let libs = text.lines().filter_map(|l| vdf(l, "path")).map(|p| p.replace("\\\\", "\\"));
     let mut dirs: Vec<PathBuf> = libs.filter(|p| !remote(p)).map(|p| Path::new(&p).join("steamapps")).collect();
     dirs.push(root);
-    let mut out: Vec<Pin> = Vec::new();
+    let mut out = Vec::new();
     for e in dirs.iter().filter_map(|d| std::fs::read_dir(d).ok()).flatten().flatten() {
         let file = e.file_name().to_string_lossy().to_lowercase();
         if !file.starts_with("appmanifest_") || !file.ends_with(".acf") {
@@ -165,13 +207,62 @@ fn steam() -> Vec<Pin> {
         let Ok(t) = std::fs::read_to_string(e.path()) else { continue };
         let get = |k: &str| t.lines().find_map(|l| vdf(l, k));
         let (Some(id), Some(name)) = (get("appid").and_then(|i| i.parse::<u64>().ok()), get("name")) else { continue };
-        let tool = ["Steamworks", "Steam Linux", "Proton ", "Redistributable"].iter().any(|x| name.contains(x));
-        let id = format!("steam://rungameid/{id}");
-        if !tool && !out.iter().any(|p| p.id == id) {
-            out.push(Pin { name: parse::clean(name, 100), id, exe: String::new() });
-        }
+        let dir = get("installdir").filter(|d| !d.contains(['\\', '/', ':']) && *d != "..").unwrap_or_default();
+        let dir = e.path().parent().map(|p| p.join("common").join(dir)).unwrap_or_default();
+        out.push((id, name.to_string(), dir));
     }
     out
+}
+
+/// O desenho de um jogo da Steam. Ela guarda o certo, mas com 32 pixels; o do programa costuma ser
+/// o mesmo em tamanho grande, e só entra se for mesmo.
+fn steam_icon(n: u64) -> Option<Arc<Img>> {
+    let small = steam_root().and_then(|r| {
+        let dir = r.join("appcache\\librarycache").join(n.to_string());
+        let hex = |s: &str| s.len() == 44 && s.ends_with(".jpg") && s[..40].bytes().all(|c| c.is_ascii_hexdigit());
+        let all = std::fs::read_dir(dir).ok()?.flatten();
+        let file = all.map(|e| e.path()).find(|p| p.file_name().is_some_and(|f| hex(&f.to_string_lossy())))?;
+        crate::gfx::decode(crate::gfx::Src::Path(&file.to_string_lossy()), 64).ok()
+    });
+    let Some((_, name, dir)) = steam_games().into_iter().find(|g| g.0 == n) else { return small };
+    let low = parse::squeeze(&fold(&name));
+    let mut exes: Vec<(i32, u64, PathBuf)> = Vec::new();
+    let mut line = vec![(dir.clone(), 0)];
+    while let Some((d, deep)) = line.pop() {
+        for e in std::fs::read_dir(d).into_iter().flatten().flatten().take(400) {
+            let (path, file) = (e.path(), fold(&e.file_name().to_string_lossy()));
+            let Ok(md) = e.metadata() else { continue };
+            if md.is_dir() && !md.is_symlink() {
+                if deep < 4 && !["redist", "_commonredist", "engine", "support"].contains(&file.as_str()) {
+                    line.push((path, deep + 1));
+                }
+            } else if let Some(stem) = file.strip_suffix(".exe") {
+                let junk = ["crash", "unins", "setup", "redist", "report", "helper", "install", "handler", "server"];
+                if !junk.iter().any(|j| stem.contains(j)) {
+                    let stem = parse::squeeze(stem);
+                    let like = !stem.is_empty() && (low.contains(&stem) || stem.contains(&low));
+                    exes.push((i32::from(like) * 10 - deep, md.len(), path));
+                }
+            }
+        }
+    }
+    exes.sort_by_key(|x| std::cmp::Reverse((x.0, x.1)));
+    let drawn = |p: &PathBuf| {
+        let has = unsafe { ExtractIconExW(&HSTRING::from(p.as_path()), -1, None, None, 0) } > 0;
+        has.then(|| icon(&format!("|{}", p.display()))).flatten()
+    };
+    let big: Vec<_> = exes.iter().take(5).filter_map(|x| drawn(&x.2)).collect();
+    match small {
+        Some(s) => big.into_iter().find(|b| alike(&s, b)).or(Some(s)),
+        None => big.into_iter().next(),
+    }
+}
+
+/// O mesmo desenho, mesmo que um tenha fundo preto e o outro seja transparente.
+fn alike(small: &Img, big: &Img) -> bool {
+    let b = crate::gfx::shrink(big, small.w, small.h);
+    let solid: Vec<u8> = b.px.chunks_exact(4).flat_map(|p| [p[0], p[1], p[2], 255]).collect();
+    apart(small, &Img { id: 0, w: b.w, h: b.h, px: solid }) < 30.0
 }
 
 fn known_dirs() -> Vec<PathBuf> {
@@ -201,6 +292,15 @@ impl Index {
             let low = fold(&p.name);
             if !apps.iter().any(|a| a.0 == low) {
                 apps.push((low, p));
+            }
+        }
+        // jogo que abre por um endereço (Google Play Games, Epic): o desenho está no atalho
+        if apps.iter().any(|a| by_link(&a.1)) {
+            let links = links();
+            for (low, p) in apps.iter_mut().filter(|a| by_link(&a.1)) {
+                if let Some(l) = links.get(low.as_str()) {
+                    p.exe = l.clone();
+                }
             }
         }
         apps.sort_by(|a, b| a.0.cmp(&b.0));
@@ -295,11 +395,44 @@ pub fn command_text(c: &Command) -> (String, char) {
     }
 }
 
-/// `score`, aceitando um erro de digitação.
-fn rate(q: &str, low: &str) -> i32 {
-    match score(q, low) {
-        0 if parse::near(q, low) => 220,
-        s => s,
+/// Ferramentas do Windows: nome, programa, outras palavras e o desenho.
+pub const TOOLS: [(&str, &str, &str, char); 16] = [
+    ("Gerenciador de Tarefas", "taskmgr.exe", "task manager taskmgr processos administrador de tareas", '\u{E9D9}'),
+    ("Painel de Controle", "control.exe", "control panel", '\u{E713}'),
+    ("Gerenciador de Dispositivos", "devmgmt.msc", "device manager drivers administrador de dispositivos", '\u{E772}'),
+    ("Gerenciamento de Disco", "diskmgmt.msc", "disk management particao administracion de discos", '\u{EDA2}'),
+    ("Prompt de Comando", "cmd.exe", "command prompt cmd terminal console simbolo del sistema", '\u{E756}'),
+    ("PowerShell", "WindowsPowerShell\\v1.0\\powershell.exe", "terminal shell console", '\u{E756}'),
+    ("Serviços", "services.msc", "services servicios", '\u{E90F}'),
+    ("Editor do Registro", "regedt32.exe", "regedit registry editor registro", '\u{E943}'),
+    ("Monitor de Recursos", "resmon.exe", "resource monitor desempenho recursos", '\u{E9D9}'),
+    ("Visualizador de Eventos", "eventvwr.msc", "event viewer logs erros visor de eventos", '\u{E8A5}'),
+    ("Informações do Sistema", "msinfo32.exe", "system information especificacoes informacion del sistema", '\u{E7F4}'),
+    ("Limpeza de Disco", "cleanmgr.exe", "disk cleanup lixo temporarios liberador de espacio", '\u{E74D}'),
+    ("Conexões de Rede", "ncpa.cpl", "network connections adaptador ethernet conexiones de red", '\u{E839}'),
+    ("Programas e Recursos", "appwiz.cpl", "programs and features desinstalar uninstall", '\u{E71D}'),
+    ("Som (painel antigo)", "mmsys.cpl", "sound gravacao reproducao microfone sonido", '\u{E995}'),
+    ("Diagnóstico do DirectX", "dxdiag.exe", "directx placa de video", '\u{E7F4}'),
+];
+
+/// O caminho inteiro de uma ferramenta: nada no meio do caminho pode entrar no lugar dela.
+pub fn tool(file: &str) -> String {
+    format!("{}\\System32\\{file}", std::env::var("SystemRoot").unwrap_or("C:\\Windows".into()))
+}
+
+/// Manual, site ou leia-me que um programa pôs no menu Iniciar. Não é um app.
+fn paper(p: &Pin) -> bool {
+    let low = p.exe.to_lowercase();
+    let end = low.rsplit('.').next().unwrap_or_default();
+    ["txt", "html", "htm", "chm", "pdf", "url", "rtf", "md", "doc", "docx", "log", "ini"].contains(&end)
+}
+
+/// Como lembrar do que foi escolhido na busca.
+pub fn ident(d: &Do) -> Option<String> {
+    match d {
+        Do::Launch(p) => Some(p.id.clone()),
+        Do::Open(u) if place(d).is_some() || u.starts_with("ms-settings:") => Some(u.clone()),
+        _ => None,
     }
 }
 
@@ -336,6 +469,15 @@ pub fn place(d: &Do) -> Option<String> {
     (p.as_bytes().get(1) == Some(&b':') && !remote(p)).then(|| p.clone())
 }
 
+/// Quanto um app fica acima de um arquivo com o mesmo nome.
+const APP: i32 = 600;
+
+/// O menu Iniciar já tem este atalho?
+fn has_app(path: &str, apps: &[(String, Pin)]) -> bool {
+    let name = fold(&wins::stem(path));
+    apps.iter().any(|a| a.0 == name || a.1.exe.eq_ignore_ascii_case(path))
+}
+
 /// Lista de resultados para o que está digitado, já em ordem.
 pub fn find(m: &Model, ix: &Index) -> Vec<Found> {
     let raw = m.search.q.trim();
@@ -358,7 +500,7 @@ pub fn find(m: &Model, ix: &Index) -> Vec<Found> {
         let mut v: Vec<Pin> = m.cfg.fixados.clone();
         let mut used: Vec<_> = ix.apps.iter().filter(|a| m.st.launches.contains_key(&a.1.id)).collect();
         used.sort_by_key(|a| std::cmp::Reverse(m.st.launches[&a.1.id]));
-        for (_, p) in used.into_iter().chain(&ix.apps) {
+        for (_, p) in used.into_iter().chain(&ix.apps).filter(|a| !paper(&a.1)) {
             if v.len() >= 12 {
                 break;
             }
@@ -463,14 +605,23 @@ pub fn find(m: &Model, ix: &Index) -> Vec<Found> {
         let s = rate(&q, low);
         if s > 0 {
             let used = m.st.launches.get(&p.id).copied().unwrap_or(0).min(60) as i32;
-            out.push((s + 150 + used * 3, app(p)));
+            // um app é quase sempre o que se quer: fica acima de pastas e arquivos de mesmo nome
+            out.push((if paper(p) { s - 250 } else { s + APP + used * 3 }, app(p)));
+        }
+    }
+    for (name, file, words, _) in TOOLS {
+        let s = rate(&q, &fold(name)).max(if q.len() > 2 { rate(&q, words) - 30 } else { 0 });
+        if s > 0 {
+            let path = tool(file);
+            let (icon, sub) = (Ico::App(wins::key("", &path)), "Ferramenta do Windows".into());
+            out.push((s + APP - 20 + opens(&path), Found { title: name.into(), sub, icon, act: Do::Open(path) }));
         }
     }
     for w in &m.wins {
         let s = rate(&q, &fold(&w.title)).max(rate(&q, &fold(&w.app)) - 60);
         if s > 0 {
             out.push((
-                s + 60,
+                s + 420,
                 Found {
                     title: w.title.clone(),
                     sub: "Janela aberta".into(),
@@ -484,7 +635,7 @@ pub fn find(m: &Model, ix: &Index) -> Vec<Found> {
         let s = rate(&q, &fold(name)).max(if q.len() > 2 { score(&q, extra) / 2 } else { 0 });
         if s > 0 {
             out.push((
-                s,
+                s + 250,
                 Found {
                     title: name.into(),
                     sub: "Configurações".into(),
@@ -495,13 +646,26 @@ pub fn find(m: &Model, ix: &Index) -> Vec<Found> {
         }
     }
     if q.chars().count() >= 2 {
-        out.extend(ix.files(&q, So::Tudo, 6, opens).iter().map(|h| (h.score - 40, file(h))));
+        // com um app que responde, arquivos e pastas só completam a lista
+        let sure = out.iter().any(|x| x.0 >= APP + 300 && matches!(x.1.act, Do::Launch(_)));
+        let mine = |h: &&Hit| h.tipo != Tipo::Programa || !has_app(&h.path, &ix.apps);
+        let hits = ix.files(&q, So::Tudo, 6, opens);
+        let hits = hits.iter().filter(mine).take(if sure { 3 } else { 6 });
+        out.extend(hits.map(|h| (h.score - if h.tipo == Tipo::Projeto { 40 } else { 160 }, file(h))));
+    }
+    // o que se abriu da última vez com estas letras
+    if let Some(was) = m.st.escolhas.range(q.clone()..).next().filter(|x| x.0.starts_with(&q)).map(|x| x.1) {
+        for x in out.iter_mut().filter(|x| x.0 < 3000 && ident(&x.1.act).as_ref() == Some(was)) {
+            x.0 += 700;
+        }
     }
     out.sort_by_key(|x| std::cmp::Reverse(x.0));
-    let had = &mut Vec::new();
+    let (had, files) = (&mut Vec::new(), &mut Vec::new());
     out.retain(|x| {
-        let new = !had.contains(&x.1.act);
+        let exe = place(&x.1.act).map(|p| p.to_lowercase()).filter(|p| p.contains("\\system32\\"));
+        let new = !had.contains(&x.1.act) && !exe.as_ref().is_some_and(|e| files.contains(e));
         had.push(x.1.act.clone());
+        files.extend(exe);
         new
     });
     out.truncate(8);
@@ -614,20 +778,19 @@ pub fn icon(key: &str) -> Option<Arc<Img>> {
         let mut len = size_of_val(&b) as u32;
         let (to, what) = (Some(b.as_mut_ptr().cast()), w!("DisplayIcon"));
         let how = RRF_RT_REG_SZ | RRF_SUBKEY_WOW6464KEY;
-        unsafe { RegGetValueW(HKEY_LOCAL_MACHINE, &path, what, how, None, to, Some(&mut len)) }.ok().ok()?;
+        if unsafe { RegGetValueW(HKEY_LOCAL_MACHINE, &path, what, how, None, to, Some(&mut len)) }.is_err() {
+            return steam_icon(n);
+        }
         let file = String::from_utf16_lossy(&b[..(len as usize / 2).min(b.len())]);
         let file = file.trim_end_matches('\0');
-        return if file.is_empty() { None } else { icon(&format!("|{file}")) };
+        return if file.is_empty() { None } else { icon(&format!("|{file}")) }.or_else(|| steam_icon(n));
     }
     // Olhar um ícone em \\servidor manda a credencial do Windows para lá, sem clique nenhum.
-    if remote(id) || remote(exe) {
-        return None;
-    }
     let mut tries = Vec::new();
-    if !id.is_empty() {
+    if !id.is_empty() && !id.starts_with('#') && !remote(id) {
         tries.push(format!("shell:AppsFolder\\{id}"));
     }
-    if !exe.is_empty() {
+    if !exe.is_empty() && !remote(exe) {
         tries.push(exe.to_string());
     }
     tries.iter().find_map(|t| unsafe {
@@ -685,6 +848,36 @@ mod tests {
         assert_eq!(pick(plain(48, 200), Some(plain(256, 203))).unwrap().w, 96);
         assert_eq!(pick(plain(48, 200), Some(plain(256, 90))).unwrap().w, 48);
         assert_eq!(pick(plain(48, 200), None).unwrap().w, 48);
+    }
+
+    #[test]
+    #[ignore = "lista os programas instalados que ficam sem ícone"]
+    fn sem_icone() {
+        let _ = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
+        let ix = Index::build();
+        println!("{} apps", ix.apps.len());
+        let mut names = std::collections::HashMap::<String, u32>::new();
+        for (low, p) in &ix.apps {
+            *names.entry(low.clone()).or_default() += 1;
+            if icon(&wins::key(&p.id, &p.exe)).is_none() {
+                println!("SEM {} | {} | {}", p.name, p.id, p.exe);
+            }
+        }
+        // e uma folha com os que vêm de lojas de jogos
+        if let Ok(to) = std::env::var("ROVY_FOLHA") {
+            let g = crate::gfx::Gfx::new().unwrap();
+            let games: Vec<_> = ix.apps.iter().filter(|a| a.1.id.contains("://")).collect();
+            let all: Vec<_> = games.iter().filter_map(|a| icon(&wins::key(&a.1.id, &a.1.exe))).collect();
+            let (w, h) = (900, 60 * (all.len() as u32).div_ceil(15));
+            let px = g.offscreen(w, h, 1.0, || {
+                for (i, x) in all.iter().enumerate() {
+                    let (x0, y0) = ((i % 15) as f32 * 60.0, (i / 15) as f32 * 60.0);
+                    g.image(x, crate::gfx::R { x: x0 + 8.0, y: y0 + 8.0, w: 44.0, h: 44.0 }, 0.0);
+                }
+            });
+            crate::gfx::save_png(&to, w, h, &px.unwrap()).unwrap();
+        }
+        println!("repetidos {:?}", names.iter().filter(|n| *n.1 > 1).collect::<Vec<_>>());
     }
 
     #[test]
@@ -777,7 +970,18 @@ mod tests {
             find(&m, &ix)
         };
         assert_eq!(go("not")[0].title, "Notion");
+        // um app vem antes de pasta, projeto e arquivo com o mesmo começo
+        assert_eq!(go("som")[0].title, "Som Fácil");
+        assert_eq!(go("task man")[0].title, "Gerenciador de Tarefas");
+        assert_eq!(go("gerenciadro de tarefas")[0].title, "Gerenciador de Tarefas");
+        assert_eq!(go("blocodenotas")[0].title, "Bloco de Notas", "sem os espaços também acha");
         assert!(go("not").iter().any(|f| f.title == "notas.txt"));
+        m.st.escolhas.insert("nota".into(), "Bloco de Notas".into());
+        let mut go = |q: &str| {
+            m.search.q = q.into();
+            find(&m, &ix)
+        };
+        assert_eq!(go("not")[0].title, "Bloco de Notas", "o que se abriu com essas letras vem na frente");
         assert_eq!(go("jardim")[0].sub, "Projeto em D:\\Projetos");
         assert_eq!(go("projetos")[0].title, "Jardim");
         assert_eq!(go("foto jardim")[0].title, "jardim.png");

@@ -263,10 +263,16 @@ pub fn list() -> Vec<Win> {
             let hosted = exe.ends_with("ApplicationFrameHost.exe");
             // Alguns programas protegidos não deixam nem ler o caminho do .exe.
             let secret = exe.is_empty();
+            // um jogo em Java e um programa em Python não são "Java" nem "Python": cada um é um app
+            let loan = aumid.is_empty() && lends(&exe);
             Win {
                 hwnd: h.0 as isize,
-                app: if hosted || secret { title.clone() } else { friendly(&exe) },
-                key: if secret && aumid.is_empty() { key(&title, "") } else { key(&aumid, &exe) },
+                app: if hosted || secret || loan { title.clone() } else { friendly(&exe) },
+                key: match () {
+                    _ if loan => key(&format!("#{}", pid_of(h)), &exe),
+                    _ if secret && aumid.is_empty() => key(&title, ""),
+                    _ => key(&aumid, &exe),
+                },
                 title,
                 aumid,
                 exe,
@@ -279,6 +285,28 @@ pub fn list() -> Vec<Win> {
 /// O programa do Explorador de Arquivos.
 pub fn explorer() -> String {
     format!("{}\\explorer.exe", std::env::var("SystemRoot").unwrap_or("C:\\Windows".into()))
+}
+
+/// Um programa que só roda os outros: o nome e o ícone dele não dizem o que está aberto.
+fn lends(exe: &str) -> bool {
+    let name = stem(exe).to_lowercase();
+    ["java", "javaw", "python", "pythonw", "electron", "node", "crosvm", "wscript", "mshta", "dosbox", "love", "nw"]
+        .contains(&name.as_str())
+        || name.starts_with("autohotkey")
+}
+
+/// O ícone que a própria janela de um app mostra, para quem não tem outro.
+pub fn drawn(k: &str) -> Option<std::sync::Arc<crate::gfx::Img>> {
+    let h = hwnd(list().into_iter().find(|w| w.key == k)?.hwnd);
+    let ask = |which: u32| unsafe {
+        let mut got = 0usize;
+        let how = SMTO_ABORTIFHUNG | SMTO_BLOCK;
+        SendMessageTimeoutW(h, WM_GETICON, WPARAM(which as usize), LPARAM(0), how, 200, Some(&mut got));
+        got as isize
+    };
+    let class = |i| unsafe { GetClassLongPtrW(h, i) } as isize;
+    let all = [ask(ICON_BIG), class(GCLP_HICON), ask(ICON_SMALL2), class(GCLP_HICONSM)];
+    crate::tray::pixels(all.into_iter().find(|i| *i != 0)?)
 }
 
 /// Chave de ícone: "aumid|exe" em minúsculas.

@@ -64,6 +64,8 @@ fn left(ui: &mut Ui, m: &Model, end: f32) {
 pub struct Gauge {
     pub icon: Option<char>,
     pub text: String,
+    /// O maior texto que este medidor costuma mostrar: o lugar dele já nasce desse tamanho.
+    slot: String,
     ruler: Option<f32>,
     name: String,
     pub panel: Panel,
@@ -81,6 +83,7 @@ pub fn gauge(m: &Model, id: &str) -> Option<Gauge> {
     let mut g = Gauge {
         icon: None,
         text: String::new(),
+        slot: String::new(),
         ruler: None,
         name: widget_name(id),
         panel: Panel::Sistema,
@@ -92,14 +95,19 @@ pub fn gauge(m: &Model, id: &str) -> Option<Gauge> {
         "papeis" => (g.icon, g.panel) = (Some('\u{EB9F}'), Panel::Papeis),
         "cpu" => {
             (g.text, g.ruler) = (format!("CPU {}", pct(s.cpu)), Some(s.cpu));
+            (g.icon, g.slot) = (Some(CHIP), "CPU 100%".into());
             g.alert = s.cpu > 0.9;
         }
         "memoria" => {
             let f = ratio(s.mem_used, s.mem_total);
             (g.text, g.ruler) = (format!("RAM {}", pct(f)), Some(f));
+            (g.icon, g.slot) = (Some(CARD), "RAM 100%".into());
             g.alert = f > 0.9;
         }
-        "rede" => (g.icon, g.text) = (Some('\u{E896}'), format!("{}/s", bytes(s.down))),
+        "rede" => {
+            (g.icon, g.text) = (Some('\u{E896}'), format!("{}/s", bytes(s.down)));
+            g.slot = "88,8\u{A0}MB/s".into();
+        }
         "disco" => {
             (g.icon, g.text) = (Some('\u{EDA2}'), format!("{} livres", bytes(s.disk_free)));
             g.alert = s.disk_total > 0 && ratio(s.disk_free, s.disk_total) < 0.05;
@@ -179,6 +187,50 @@ pub fn gauge(m: &Model, id: &str) -> Option<Gauge> {
     Some(g)
 }
 
+const CHIP: char = '\u{E950}';
+const CARD: char = '\u{E964}';
+
+/// Quais instrumentos não cabem na barra desta tela.
+fn split(ui: &Ui, m: &Model, room: f32) -> (Vec<(String, Gauge, f32)>, usize, bool) {
+    let all: Vec<(String, Gauge, f32)> = m
+        .cfg
+        .widgets
+        .iter()
+        .filter_map(|w| gauge(m, w).map(|g| (w.clone(), g)))
+        .map(|(w, g)| {
+            // de 9% para 10% nada anda: todo algarismo ocupa o lugar do mais largo
+            let wide = |t: &str| ui.g.width(&t.replace(|c: char| c.is_ascii_digit(), "8"), NUM);
+            let tw = if g.text.is_empty() { 0.0 } else { wide(&g.text).max(wide(&g.slot)) };
+            (w, g, tw)
+        })
+        .collect();
+    let total = |rulers: bool| all.iter().map(|g| 6.0 + size(m, g, rulers)).sum::<f32>();
+    // Apertou? Primeiro saem as réguas dos medidores; se ainda faltar lugar, o resto vai para "+N".
+    let rulers = total(true) <= room;
+    let mut fit = all.len();
+    if total(rulers) > room {
+        let mut room = room - 46.0;
+        fit = all
+            .iter()
+            .take_while(|g| {
+                room -= 6.0 + size(m, g, rulers);
+                room >= 0.0
+            })
+            .count();
+    }
+    (all, fit, rulers)
+}
+
+/// Só o texto já diz "CPU": na barra o desenho seria repetição.
+fn drawn(m: &Model, wid: &str, g: &Gauge) -> bool {
+    !matches!(wid, "cpu" | "memoria") && g.icon.is_some() || (wid == "clima" && m.weather.is_some())
+}
+
+fn size(m: &Model, x: &(String, Gauge, f32), rulers: bool) -> f32 {
+    let iw = if drawn(m, &x.0, &x.1) { 22.0 } else { 0.0 };
+    24.0 + iw - if x.2 == 0.0 { 6.0 } else { 0.0 } + x.2 + if rulers && x.1.ruler.is_some() { 40.0 } else { 0.0 }
+}
+
 pub fn city(tz: &str) -> String {
     tz.rsplit('/').next().unwrap_or(tz).replace('_', " ")
 }
@@ -187,11 +239,25 @@ const NUM: Sty = dial(13.0);
 /// O botão de minimizar tudo.
 const CORNER: f32 = 32.0;
 
+/// Largura do canto: rede, volume, bateria e o botão de minimizar.
+fn corner(ui: &Ui, m: &Model) -> f32 {
+    74.0 + m.sys.battery.map_or(0.0, |_| ui.g.width("100%", NUM) + 26.0) + CORNER
+}
+
+/// Os que estão em "+N" nesta tela.
+pub fn hidden(ui: &Ui, m: &Model, w: f32) -> Vec<(String, Gauge)> {
+    let start = w - side(w);
+    let x = w - 8.0 - corner(ui, m);
+    let x = x - tray_w(m, x, start).map_or(0.0, |t| t + 6.0);
+    let (all, fit, _) = split(ui, m, x - start);
+    all.into_iter().skip(fit).map(|g| (g.0, g.1)).collect()
+}
+
 fn right(ui: &mut Ui, m: &Model, w: f32, start: f32) {
     // Status, sempre no canto.
     let bat = m.sys.battery.map(|b| format!("{}%", b.0));
-    let bw = bat.as_ref().map(|t| ui.g.width(t, NUM) + 26.0).unwrap_or(0.0);
-    let sw = 74.0 + bw + CORNER;
+    let sw = corner(ui, m);
+    let bw = sw - 74.0 - CORNER;
     let mut x = w - 8.0 - sw;
     plate(ui, x, sw);
     let rc = r(x, 0.0, sw - CORNER, PLATE_H);
@@ -221,34 +287,8 @@ fn right(ui: &mut Ui, m: &Model, w: f32, start: f32) {
     ui.g.rect(r(sq.x + 3.0, sq.bottom() - 4.5, sq.w - 6.0, 1.5), 0.5, c);
 
     x = tray(ui, m, x, start);
-    let all: Vec<(&String, Gauge, f32)> = m
-        .cfg
-        .widgets
-        .iter()
-        .filter_map(|w| gauge(m, w).map(|g| (w, g)))
-        .map(|(w, g)| {
-            let tw = if g.text.is_empty() { 0.0 } else { ui.g.width(&g.text, NUM) };
-            (w, g, tw)
-        })
-        .collect();
-    let icon = |wid: &str, g: &Gauge| g.icon.is_some() || (wid == "clima" && m.weather.is_some());
-    let size = |x: &(&String, Gauge, f32), rulers: bool| {
-        let iw = if icon(x.0, &x.1) { 22.0 } else { 0.0 };
-        24.0 + iw - if x.2 == 0.0 { 6.0 } else { 0.0 } + x.2 + if rulers && x.1.ruler.is_some() { 40.0 } else { 0.0 }
-    };
-    let total = |rulers: bool| all.iter().map(|g| 6.0 + size(g, rulers)).sum::<f32>();
-    // Apertou? Primeiro saem as réguas dos medidores; se ainda faltar lugar, o resto vai para "+N".
-    let rulers = total(true) <= x - start;
-    let mut fit = all.len();
-    if total(rulers) > x - start {
-        let mut room = x - start - 46.0;
-        fit = all
-            .iter()
-            .take_while(|g| {
-                room -= 6.0 + size(g, rulers);
-                room >= 0.0
-            })
-            .count();
+    let (all, fit, rulers) = split(ui, m, x - start);
+    if fit < all.len() {
         x -= 6.0 + 40.0;
         plate(ui, x, 40.0);
         let rc = r(x, 0.0, 40.0, PLATE_H);
@@ -257,8 +297,8 @@ fn right(ui: &mut Ui, m: &Model, w: f32, start: f32) {
         ui.g.text(&format!("+{}", all.len() - fit), rc, NUM, c, Al::C);
     }
     for (wid, g, tw) in all.iter().take(fit).rev() {
-        let gw = size(&(*wid, g.clone(), *tw), rulers);
-        let iw = if icon(wid, g) { 22.0 } else { 0.0 };
+        let gw = size(m, &(wid.clone(), g.clone(), *tw), rulers);
+        let iw = if drawn(m, wid, g) { 22.0 } else { 0.0 };
         x -= 6.0 + gw;
         let hot = ui.hit(r(x, 0.0, gw, PLATE_H), Act::Panel(g.panel.clone()), g.name.clone());
         let x = ui.glide(id((7, wid)), x);
@@ -268,12 +308,21 @@ fn right(ui: &mut Ui, m: &Model, w: f32, start: f32) {
             ui.g.fade(h, || ui.g.rect(r(x + 3.0, 3.0, gw - 6.0, 28.0), 7.0, ui.p.up));
         }
         let mark = if g.alert { ui.p.alert } else { ui.p.accent };
-        if let Some(i) = g.icon {
+        if let Some(i) = g.icon.filter(|_| iw > 0.0 && wid != "clima") {
             ui.g.icon(i, r(x + 10.0, 0.0, 20.0, PLATE_H), 14.0, if g.alert { ui.p.alert } else { ui.p.muted });
         } else if let (true, Some(we)) = (iw > 0.0, &m.weather) {
             ui.weather_icon(we.code, r(x + 9.0, 8.0, 18.0, 18.0));
         }
-        ui.g.text(&g.text, r(x + 12.0 + iw, 0.0, tw + 4.0, PLATE_H), NUM, ui.p.text, Al::L);
+        let rc = r(x + 12.0 + iw, 0.0, *tw, PLATE_H);
+        match g.text.split_once(' ').filter(|_| g.ruler.is_some()) {
+            // o nome preso à esquerda e o número à direita: só os algarismos mudam
+            Some((a, b)) => {
+                ui.g.text(a, R { w: tw + 4.0, ..rc }, NUM, ui.p.text, Al::L);
+                ui.g.text(b, rc, NUM, ui.p.text, Al::R);
+            }
+            None if g.slot.is_empty() => ui.g.text(&g.text, R { w: tw + 4.0, ..rc }, NUM, ui.p.text, Al::L),
+            None => ui.g.text(&g.text, rc, NUM, ui.p.text, Al::R),
+        }
         if let Some(f) = g.ruler.filter(|_| rulers) {
             let f = ui.ease(id((9, wid)), 0.0, f.clamp(0.0, 1.0), 7.0);
             ui.marks(r(x + 12.0 + iw + tw + 8.0, 12.0, 32.0, 10.0), f, 9, mark);
@@ -281,16 +330,16 @@ fn right(ui: &mut Ui, m: &Model, w: f32, start: f32) {
     }
 }
 
+/// Largura da bandeja, se há algo nela e ela cabe.
+fn tray_w(m: &Model, x: f32, start: f32) -> Option<f32> {
+    let w = 30.0 + m.tray.len().min(4) as f32 * 26.0 + 4.0;
+    (!m.tray.is_empty() && x - 6.0 - w >= start).then_some(w)
+}
+
 /// Ícones de outros programas: alguns à mostra e a seta para os demais.
 fn tray(ui: &mut Ui, m: &Model, x: f32, start: f32) -> f32 {
-    if m.tray.is_empty() {
-        return x;
-    }
+    let Some(w) = tray_w(m, x, start) else { return x };
     let n = m.tray.len().min(4);
-    let w = 30.0 + n as f32 * 26.0 + 4.0;
-    if x - 6.0 - w < start {
-        return x;
-    }
     let x = x - 6.0 - w;
     plate(ui, x, w);
     let b = r(x, 0.0, 30.0, PLATE_H);
@@ -298,7 +347,7 @@ fn tray(ui: &mut Ui, m: &Model, x: f32, start: f32) -> f32 {
     ui.g.icon('\u{E70D}', b, 11.0, ui.p.muted.mix(ui.p.text, ui.heat(b, hot)));
     for (i, t) in m.tray.iter().take(n).enumerate() {
         let b = r(x + 30.0 + i as f32 * 26.0, 0.0, 26.0, PLATE_H);
-        let hot = ui.hit(b, Act::Icon(t.hwnd, t.id), t.name());
+        let hot = ui.hit(b, Act::Icon(t.hwnd, t.id), t.full());
         let h = ui.heat(b, hot);
         if h > 0.0 {
             ui.g.fade(h, || ui.g.rect(r(b.x, 4.0, 26.0, 26.0), 6.0, ui.p.up));
