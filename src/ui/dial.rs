@@ -298,7 +298,7 @@ fn song(ui: &mut Ui, m: &Model, f: &Face, (x, sw, nw, aw, bw): (f32, f32, f32, f
     let mine = r(x, 0.0, (end - 6.0 - x).max(0.0), PLATE_H);
     let hot = ui.hit(mine, Act::Music, tr("Música"));
     let heat = ui.heat(r(-9.0, 0.0, 1.0, 1.0), hot);
-    let (tx, stop) = (x + 44.0, px - 10.0);
+    let (tx, stop) = (x + 44.0, px - 7.0);
     g.fade(seen, || {
         if heat > 0.0 {
             g.fade(heat, || g.rect(r(x + 5.0, 3.0, (end - 11.0 - x).max(0.0), 28.0), 7.0, p.up));
