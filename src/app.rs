@@ -281,6 +281,10 @@ struct Mon {
     w: f32,
     w_v: f32,
     want: f32,
+    /// Altura do mostrador aberto: onde está e a que o conteúdo pede. Cada monitor tem a sua: o player
+    /// pode caber na barra de um e não na do outro.
+    dial_h: f32,
+    dial_to: f32,
     hover: Option<Instant>,
     away: Option<Instant>,
     /// O mouse já estava aqui quando algo abriu por cima: só vale depois que ele sair e voltar.
@@ -307,6 +311,8 @@ impl Mon {
             w: 200.0,
             w_v: 0.0,
             want: 200.0,
+            dial_h: 300.0,
+            dial_to: 300.0,
             hover,
             away,
             stale,
@@ -508,9 +514,6 @@ pub struct App {
     live: bool,
     motion: bool,
     last_frame: Instant,
-    /// Altura do mostrador aberto: onde está e a que o conteúdo pede.
-    dial_h: f32,
-    dial_to: f32,
     anchor: f32,
     /// Para onde a rolagem vai e onde ela está agora.
     scroll: f32,
@@ -626,8 +629,6 @@ impl App {
                 live,
                 motion: motion.as_bool(),
                 last_frame: now,
-                dial_h: 300.0,
-                dial_to: 300.0,
                 anchor: 0.0,
                 scroll: 0.0,
                 scroll_at: 0.0,
@@ -798,12 +799,13 @@ impl App {
         match k {
             K::Bar(_) => r(0.0, 0.0, w, BAR_H),
             K::Dial(n) => {
-                let open = self.mons[n].open > 0.0 || self.mons[n].to > 0.0;
+                let m = &self.mons[n];
+                let open = m.open > 0.0 || m.to > 0.0;
                 r(
                     (w - DIAL_W) / 2.0,
                     0.0,
                     DIAL_W,
-                    if open { self.dial_h.max(self.dial_to).max(BAR_H) + SLACK } else { BAR_H },
+                    if open { m.dial_h.max(m.dial_to).max(BAR_H) + SLACK } else { BAR_H },
                 )
             }
             K::Panel => {
@@ -1034,15 +1036,17 @@ impl App {
         out
     }
 
-    fn measure_dial(&mut self) {
+    fn measure_dial(&mut self, n: usize) {
         let m = &self.m;
-        let screen = self.mons.iter().find(|m| m.to > 0.0).unwrap_or(&self.mons[0]).size();
-        self.dial_to = self.measure(true, |ui| {
+        let screen = self.mons[n].size();
+        let to = self.measure(true, |ui| {
             ui.screen = screen; // o player só entra aqui se não coube na barra desse monitor
             ui::dial::draw(ui, m, None, 1.0, DIAL_W, 2000.0).open_h
         });
-        if !self.motion || self.mons.iter().all(|m| m.open == 0.0) {
-            self.dial_h = self.dial_to;
+        let m = &mut self.mons[n];
+        m.dial_to = to;
+        if !self.motion || m.open == 0.0 {
+            m.dial_h = to;
         }
     }
 
@@ -1072,7 +1076,7 @@ impl App {
                     self.fit(k);
                 }
                 K::Dial(n) if self.mons[n].to > 0.0 => {
-                    self.measure_dial();
+                    self.measure_dial(n);
                     self.fit(k);
                 }
                 _ => self.fit(k),
@@ -1128,7 +1132,7 @@ impl App {
                     .filter(|o| self.m.cfg.nomes_no_centro && o.n == n && !o.name.is_empty())
                     .map(|o| o.name.as_str());
                 let (open, wide) = (m.open.max(0.0), m.w.clamp(60.0, DIAL_W));
-                let s = ui::dial::draw(&mut ui, &self.m, hint, open, wide, self.dial_h);
+                let s = ui::dial::draw(&mut ui, &self.m, hint, open, wide, m.dial_h);
                 want = Some(s.closed_w);
                 ui.focus_ring();
             }
@@ -1574,10 +1578,14 @@ impl App {
                 moving = true;
             }
         }
-        if self.dial_h != self.dial_to {
-            let h = self.dial_h + (self.dial_to - self.dial_h) * (1.0 - (-dt * 16.0).exp());
-            self.dial_h = if (h - self.dial_to).abs() < 0.5 { self.dial_to } else { h };
-            for n in (0..self.mons.len()).filter(|n| self.mons[*n].open > 0.0) {
+        for n in 0..self.mons.len() {
+            let m = &mut self.mons[n];
+            if m.dial_h == m.dial_to {
+                continue;
+            }
+            let h = m.dial_h + (m.dial_to - m.dial_h) * (1.0 - (-dt * 16.0).exp());
+            m.dial_h = if (h - m.dial_to).abs() < 0.5 { m.dial_to } else { h };
+            if m.open > 0.0 {
                 self.s[K::Dial(n).i()].flow = true;
                 moving = true;
             }
@@ -2651,7 +2659,7 @@ impl App {
             self.mons[n].to = to;
             if open {
                 (self.m.day, self.m.month) = (self.m.now.date_naive(), self.m.now.date_naive());
-                self.measure_dial();
+                self.measure_dial(n);
             }
             self.last_frame = Instant::now();
             self.s[K::Dial(n).i()].dirty = true;
@@ -2755,7 +2763,7 @@ impl App {
             // o que abrir agora nasce daqui
             self.origin = match k {
                 K::Dial(_) if m.to > 0.0 => {
-                    Some(r((m.size().0 - DIAL_W) / 2.0, 0.0, DIAL_W, self.dial_h * m.open.clamp(0.1, 1.0)))
+                    Some(r((m.size().0 - DIAL_W) / 2.0, 0.0, DIAL_W, m.dial_h * m.open.clamp(0.1, 1.0)))
                 }
                 K::Dial(_) => Some(m.pill()),
                 _ => self.place_of(k, &a),
@@ -3398,6 +3406,7 @@ impl App {
         };
         if sig(&apps) != sig(&self.m.apps) {
             self.dirty(BAR);
+            self.dirty(DIAL); // mais um app pode tirar o player da barra
             if matches!(self.m.panel, Panel::App(_)) {
                 self.dirty(K::Panel);
             }
@@ -5098,6 +5107,25 @@ pub fn selftest(a: &mut App) -> Vec<String> {
     a.set_dial(2, true);
     run(a, 700);
     check(a.mons[2].open == 1.0 && a.mons[0].open == 0.0, "cada mostrador abre sozinho");
+    // ---- música com dois mostradores abertos: só no monitor estreito o player vai para dentro
+    a.news(Msg::Media(Some(Media {
+        web: false,
+        title: "Uma".into(),
+        artist: "Banda".into(),
+        playing: true,
+        pos: 1.0,
+        dur: 200.0,
+        at: Instant::now(),
+        cover: None,
+    })));
+    a.set_dial(0, true);
+    run(a, 900);
+    let inside = |n: usize| a.s[K::Dial(n).i()].hits.iter().all(|h| h.r.y + h.r.h <= a.mons[n].dial_h);
+    let next = |n: usize| a.s[K::Dial(n).i()].hits.iter().any(|h| h.act == Act::Media(MediaCmd::Next));
+    check(next(2) && !next(0), "o player entra só no mostrador do monitor em que não cabe na barra");
+    check(inside(0) && inside(2), "e nenhum dos dois mostradores corta o que tem dentro");
+    a.news(Msg::Media(None));
+    a.set_dial(0, false);
     a.act(K::Bar(2), Act::Launcher);
     run(a, 300);
     a.fake = Some(three[..1].to_vec());
@@ -5395,15 +5423,18 @@ fn usability(a: &mut App, check: &mut dyn FnMut(bool, &str)) {
     a.m.timer = None;
     a.set_dial(0, true);
     run(a, 900);
-    let before = a.dial_h;
+    let before = a.mons[0].dial_h;
     a.act(DIAL, Act::Timer(600, false));
     a.turn(Duration::ZERO);
     check(!has(a, DIAL, &Act::Timer(600, false)) && has(a, DIAL, &Act::TimerStop), "o timer assume os cliques na hora");
-    check((a.dial_h - before).abs() < 30.0, "e a altura do mostrador não salta");
+    check((a.mons[0].dial_h - before).abs() < 30.0, "e a altura do mostrador não salta");
     run(a, 900);
     a.act(DIAL, Act::TimerStop);
     run(a, 900);
-    check(has(a, DIAL, &Act::Timer(600, false)) && a.dial_h == a.dial_to, "ao encerrar, os botões voltam");
+    check(
+        has(a, DIAL, &Act::Timer(600, false)) && a.mons[0].dial_h == a.mons[0].dial_to,
+        "ao encerrar, os botões voltam",
+    );
     a.set_dial(0, false);
     run(a, 700);
 
